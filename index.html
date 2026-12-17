@@ -467,6 +467,7 @@ input.ck{border:2px solid var(--ink)}
 .rece{display:grid;gap:8px;background:var(--fill);border-radius:12px;padding:10px 12px}.rece input,.rece textarea{width:100%;box-sizing:border-box;background:#fff}.rece .rl{display:grid;gap:4px;font-size:13px;color:var(--ink-2)}.rbtns{display:flex;gap:6px;flex-wrap:wrap}
 .recs .rnote{display:block;white-space:pre-wrap;font-size:15px;color:var(--ink);margin-top:4px;line-height:1.5}.rkr{margin-top:6px;border:2px solid var(--ink);background:var(--yellow,#FFD84D);border-radius:999px;padding:3px 12px;font:inherit;font-size:14px;color:var(--ink)}
 .recs [data-recedit]{cursor:pointer}.recs li.radd{padding:0}.recs .radd button{width:100%;border:0;background:none;font:inherit;color:var(--blue);padding:12px 14px;text-align:center}
+input::placeholder,textarea::placeholder{color:#CFC8BD;opacity:1}
 .bnav button{font-size:12px}.dd{font-size:12px}.dd b{font-size:17px}
 .tipx{font-size:14.5px;line-height:1.5;max-height:calc(3em + 16px)}
 .tipx.open{max-height:none}
@@ -1851,7 +1852,7 @@ document.addEventListener('click',e=>{if(!e.target.closest('[data-act="shopwpick
 document.addEventListener('click',e=>{const b=e.target.closest('[data-recbig]');if(!b)return;e.preventDefault();e.stopPropagation();const[fid,rid]=b.dataset.recbig.split(':');const f=get('food').items.find(x=>x.id===fid);const r=f&&(f.recs||[]).find(x=>x.id===rid);if(r)bigCard(r.n,r.kr)},true);
 /* ===== v44：在店家頁直接編輯推薦 ===== */
 function recEdit(fid,rid){const f=get('food').items.find(x=>x.id===fid);if(!f)return;const r=rid?(f.recs||[]).find(x=>x.id===rid):{id:uid(),n:'',kr:'',note:'',photos:[],star:false};if(!r)return;
-  form({title:rid?'編輯推薦':'加推薦',data:r,fields:[{k:'n',l:'品名'},{k:'kr',l:'點餐用韓文（給店員看）'},{k:'note',l:'我的點法',type:'ta',ph:'例如：\n少糖\n冰的'},{k:'photos',l:'照片',type:'photos'},{k:'star',l:'必點',type:'cb'}],
+  form({title:rid?'編輯推薦':'加推薦',data:r,fields:[{k:'n',l:'品名'},{k:'kr',l:`點餐用${({KR:'韓文',JP:'日文',TH:'泰文'})[(App.meta||{}).country]||'當地語'}（給店員看）`},{k:'note',l:'我的點法',type:'ta',ph:'例如：\n少糖\n冰的'},{k:'photos',l:'照片',type:'photos'},{k:'star',l:'必點',type:'cb'}],
    onSave:v=>{if(!v.n){toast('請填品名');return false}const nd=clone(get('food')),ff=nd.items.find(x=>x.id===fid);ff.recs=ff.recs||[];const i=ff.recs.findIndex(x=>x.id===r.id);const n=Object.assign({},r,v);if(i>=0)ff.recs[i]=n;else ff.recs.push(n);commit('food',nd,`${ff.name}：${rid?'修改':'加'}推薦「${v.n}」`)},
    onDelete:rid?()=>{const nd=clone(get('food')),ff=nd.items.find(x=>x.id===fid);ff.recs=ff.recs.filter(x=>x.id!==rid);commit('food',nd,`${ff.name}：刪除推薦「${r.n}」`)}:null})}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-recedit]');if(!b||e.target.closest('[data-recbig],img,[data-gal],input'))return;if(isRO())return;e.preventDefault();e.stopPropagation();const[fid,rid]=b.dataset.recedit.split(':');recEdit(fid,rid||null)},true);
