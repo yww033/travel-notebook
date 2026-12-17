@@ -604,7 +604,7 @@ const P={
 const ic=(n,cls='')=>`<svg class="i ${cls}" viewBox="0 0 40 40" ${SA} aria-hidden="true">${P[n]||''}</svg>`;
 const DAYICONS=[['plane','飛機'],['palace','宮殿'],['wave','海邊'],['fish','鱒魚'],['tree','森林'],['tower','塔'],['bag','購物'],['cup','咖啡'],['mount','山'],['suitcase','行李'],['cal','日曆'],['bowl','美食'],['camera','拍照'],['hotel','飯店'],['star','星星']];
 
-const GO={plane:['飛機','coral'],arex:['AREX','mizu'],subway:['地鐵','mizu'],walk:['步行','green'],taxi:['計程車','yellow'],ktx:['KTX','coral'],itx:['ITX','coral'],train:['火車','coral'],bus:['巴士','yellow'],ferry:['渡輪','mizu'],shuttle:['接駁車','yellow'],cable:['纜車','green'],car:['開車','yellow']};
+const GO={plane:['飛機','coral'],arex:['AREX','mizu'],subway:['地鐵','mizu'],walk:['步行','green'],taxi:['計程車','yellow'],ktx:['KTX','coral'],itx:['ITX','coral'],train:['火車','coral'],bus:['巴士','yellow'],ferry:['渡輪','mizu'],shuttle:['接駁車','yellow'],cable:['纜車','green'],car:['開車','yellow'],jr:['JR','coral'],tram:['市電','mizu']};
 const WD='日一二三四五六';
 
 /* 公開版：個人行程資料不放在網頁裡，登入後從雲端讀取 */
@@ -614,7 +614,8 @@ function blankDocs(meta){const days=[];for(let i=0;i<meta.days;i++)days.push({id
   return {plan:{days},food:{cats:[],items:[]},lists:{tabs:[{id:'prep',name:'行前待辦',groups:[{id:uid(),name:'行前處理',items:[]}]},{id:'remind',name:'出發前提醒',groups:[{id:uid(),name:'別忘了',items:[]}]},{id:'pack',name:'行李清單',groups:[{id:uid(),name:'托運',items:[]},{id:uid(),name:'隨身',items:[]}]}]},
     tips:{items:[]},ko:{items:[]},info:{flights:[],stay:{name:'',kr:'',addr:'',station:'',naver:'',nights:'',rows:[]},links:[]},book:{items:[]},shop:{items:[]},pool:{items:[]},fx:{rate:0.0245,at:''},checks:{m:{}},arrive:{m:{}},ootd:{}}}
 const DOC_KEYS=['plan','food','lists','tips','ko','info','book','shop','pool','fx','checks','arrive','ootd'];
-const FTYPES=[['meal','正餐'],['snack','小吃'],['cafe','咖啡甜點']];
+const FTDEF=[['meal','正餐'],['snack','小吃'],['cafe','咖啡甜點']];
+function ftypes(){const t=App.meta&&(get('food')||{}).types;return t&&t.length?t.map(x=>[x.id,x.name]):FTDEF}
 const FT_SNACK=['東大門獵奇辣炒年糕','EGG DROP 東大門店','北村手工餃子','母女麻藥飯捲','順熙家綠豆煎餅','草莓乾攤位','南大門蔬菜糖餅','麻浦餃子'];
 const FT_CAFE=['倫敦貝果博物館','Artist Bakery','萬同製菓','JO & DAWSON','Cafe Layered 延南店','Cafe Onion 聖水店','小熊麵包・dalim bread・rafte fruit','Kai 姊姊鬆餅'];
 const FT_DRINK=['MAMMOTH COFFEE','韓國星巴克','GS25 藍莓優格'];
@@ -770,9 +771,12 @@ let view='today',cur=0,dragging=false,EDIT=false,eatTab='food',prepTab=null,show
 const openIt=new Set(),openFood=new Set(),openT=new Set(),openDoneG=new Set();let foodType='all',srchQ='',toolSub=null,fxRev=false,prepBack='today',wxFail=false;
 const day=i=>get('plan').days[i]||{items:[],theme:'',area:''};
 const goTag=g=>GO[g]?`<span class="tag go ${GO[g][1]}">${GO[g][0]}</span>`:'';
-function foodByKr(kr){return kr?get('food').items.find(f=>f.kr===kr):null}
-function warns(it,w){const o=[];if(it.closed&&it.closed.includes(w))o.push('今天公休');if(it.meal&&it.t>='15:00'&&it.t<'17:00')o.push('15–17 點很多餐廳休息');const f=foodByKr(it.kr);if(f&&f.closed&&f.closed.includes(w)&&!o.includes('今天公休'))o.push('今天公休');return o}
-const fx=()=>+get('fx').rate||0.0245;
+function foodByKr(kr){if(!kr)return null;const k=nzS(kr),c=get('food').items.filter(f=>f.kr&&nzS(f.kr)===k);return c.length===1?c[0]:null}
+function foodOf(it){return it.foodId?(it.foodId==='-'?null:get('food').items.find(x=>x.id===it.foodId)):foodByKr(it.kr)}
+function brkRanges(s){return [...String(s||'').matchAll(/(\d{1,2}):(\d{2})\s*[–~～\-－至到]\s*(\d{1,2}):(\d{2})/g)].map(m=>[+m[1]*60+ +m[2],+m[3]*60+ +m[4],m[0].replace(/\s/g,'')])}
+function warns(it,w){const o=[],f=foodOf(it);if((it.closed||[]).includes(w)||(f&&(f.closed||[]).includes(w)))o.push('今天公休');const tm=toMin(it.t),B=it.brk||(f&&f.brk);if(tm!=null&&B){const r=brkRanges(B).find(([a,b])=>tm>=a&&tm<b);if(r)o.push(`這個時間在休息（${r[2]}）`)}else if(tm!=null&&it.meal&&tm>=900&&tm<1020)o.push('15–17 點很多餐廳休息');return o}
+const cw=(it,to)=>warns(it,slot(to).w).includes('今天公休')?'，⚠ 那天公休':'';
+const fx=()=>+get('fx').rate||(CUR[(App.meta||{}).cur]||[])[2]||0.0245;
 const twd=n=>'NT$ '+Math.round(n*fx()).toLocaleString('zh-TW');
 const num=s=>{const n=parseFloat(String(s||'').replace(/[^\d.]/g,''));return isNaN(n)?0:n};
 const people=()=>App.meta.people&&App.meta.people.length?App.meta.people:['我'];
@@ -800,7 +804,7 @@ function newTripSheet(){form({title:'新增旅程',fields:[{k:'name',l:'旅程�
     let loc=null;if(v.sub){try{const j=await fetchJSON(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(v.sub)}&count=1&language=zh&format=json${['KR','JP','TH'].includes(v.country)?'&countryCode='+v.country:''}`,6000);const r=j.results&&j.results[0];if(r)loc={name:v.sub,lat:r.latitude,lon:r.longitude}}catch(e){}}
     const meta={name:v.name,sub:v.sub,start:v.start,days:n,tz:P0.tz,country:v.country,cur:P0.cur,lang:P0.lang,map:P0.map,loc,people:splitList(v.people||'我, 旅伴'),members:splitList(v.members).map(s=>s.toLowerCase()),hero:'generic'};
     const docs=blankDocs(meta);docs.fx={rate:CUR[P0.cur][2],at:''};if(v.from){(v.copy||[]).forEach(k=>{const src=readTripDoc(v.from,k);if(!src)return;const sm=(App.trips.find(t=>t.id===v.from)||{}).country||'KR';if(k==='ko'&&sm!==v.country)return;const d=clone(src);if(k==='book')d.items.forEach(b=>{b.done=false;delete b.time;delete b.price;delete b.due;delete b.photos});if(k==='lists'&&v.country!=='KR'&&src)d.tabs.forEach(t=>t.groups.forEach(g=>g.items=g.items.filter(x=>!/韓|T-money|K-ETA|NAVER|Kakao|Papago/.test(x.t))));docs[k]=d})}
-    const id=await createTrip(meta,docs);toast(loc||!v.sub?'已建立':`已建立。找不到「${v.sub}」的天氣地點，到齒輪 → 旅程設定改用英文搜尋（例如 Sapporo）`);if(App.mode==='demo')openTrip(id)}})}
+    const id=await createTrip(meta,docs);toast(loc||!v.sub?'已建立':`已建立。找不到「${v.sub}」的天氣地點，到「更多 → 旅程設定」改用英文搜尋`);if(App.mode==='demo')openTrip(id)}})}
 const splitList=s=>String(s||'').split(/[,，、\s]+/).map(x=>x.trim()).filter(Boolean);
 
 /* ========== 頂部＋底部 ========== */
@@ -813,7 +817,7 @@ const todayISO=()=>{const d=new Date();return new Date(d.getTime()-d.getTimezone
 const addDaysISO=(iso,n)=>{const d=new Date(iso+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
 const fmtDue=iso=>{const d=new Date(iso+'T00:00:00Z');return (d.getUTCMonth()+1)+'/'+d.getUTCDate()};
 const daysTo=iso=>Math.round((new Date(iso+'T00:00:00Z')-new Date(todayISO()+'T00:00:00Z'))/864e5);
-function hasAte(f){if(f.ate)return true;const m=get('arrive').m;return get('plan').days.some(d=>d.items.some(it=>it.foodId===f.id&&m[it.id]))}
+function hasAte(f){if(f.ate||(f.recs||[]).some(r=>r.done))return true;const m=get('arrive').m;return get('plan').days.some(d=>d.items.some(it=>it.foodId===f.id&&m[it.id]))}
 function prevKr(c,it){const k=c.items.indexOf(it);for(let j=k-1;j>=0;j--)if(c.items[j].kr)return c.items[j].kr;return ''}
 function chkLi(x){return `<li><label><input class="ck" type="checkbox" data-chk="${x.id}" data-t="${esc(x.t)}"><span>${esc(x.t)}</span></label></li>`}
 function packLeft(){const m=get('checks').m,t=get('lists').tabs.find(x=>x.id==='pack');return t?t.groups.flatMap(g=>g.items).filter(x=>!m[x.id]):[]}
@@ -828,10 +832,10 @@ function todoCard(){const st=listStats(),m=get('checks').m,t0=get('lists').tabs[
   <div class="btns" style="margin-top:8px"><button class="btn s y" data-act="prepgo">看全部準備清單</button></div></div>`}
 function wxBtn(i){const w=wxFor(i);if(!w||w.src==null)return '<span></span>';return `<button class="wxb${w.src==='clim'?' clim':''}" data-act="wx" data-i="${i}" aria-label="${slotLabel(i)} 天氣">${wxIcon(w.code)}${deg(w.min)}/${deg(w.max)}</button>`}
 function nearTrip(){return Date.now()>startAt()-17*864e5}
-function wxStatus(){const n=App.meta.days;if(!Array.from({length:n},(_,i)=>dayLoc(i)).some(Boolean))return `<div class="wxnote">還沒設定天氣地點：右上角齒輪 →「旅程設定」選一個地點</div>`;
+function wxStatus(){const n=App.meta.days;if(!Array.from({length:n},(_,i)=>dayLoc(i)).some(Boolean))return `<div class="wxnote">還沒設定天氣地點</div>`;
   if(!Object.keys(WX).length)return wxBusy||!wxAt?`<div class="wxnote">天氣讀取中…</div>`:`<div class="wxnote"><span>讀不到天氣資料</span><button class="btn s" data-act="wxretry">重試</button></div>`;
   const ws=Array.from({length:n},(_,i)=>wxFor(i)),clim=ws.find(w=>w&&w.src==='clim');let h='';
-  if(clim)h+=`<span>虛線框＝往年同期平均${clim.years?`（近 ${clim.years.length} 年）`:''}，出發前 16 天內會換成預報</span>`;
+  
   if(wxFail&&nearTrip())h+=`<span>預報暫時讀不到</span><button class="btn s" data-act="wxretry">重試</button>`;
   return h?`<div class="wxnote">${h}</div>`:''}
 function coldest(){let b=null;for(let i=0;i<App.meta.days;i++){const w=wxFor(i);if(w&&w.src&&w.min!=null&&(!b||w.min<b.min))b=w}return b}
@@ -890,7 +894,7 @@ function renderPlan(anim){const el=$('#v-plan'),i=Math.min(cur,App.meta.days-1),
   hydratePics(el);
   if(sortable){sortable.destroy();sortable=null}
   const tl=$('#tl');if(window.Sortable&&c.items.length){sortable=Sortable.create(tl,{handle:'.handle',draggable:'.itw',animation:calm()?0:160,ghostClass:'ghost',forceFallback:true,fallbackOnBody:true,onStart:()=>{dragging=true;dropTab=null},onEnd:e=>{dragging=false;const to=dropTab;dropTab=null;document.querySelectorAll('.tab.drop').forEach(x=>x.classList.remove('drop'));
-    if(to!=null&&to!==cur){const p=clone(get('plan'));const [m]=p.days[cur].items.splice(e.oldIndex,1);p.days[to].items.push(m);sortItems(p.days[to]);commit('plan',p,`「${m.title}」從 ${slot(cur).md} 拖到 ${slot(to).md}`);toastUndo(`已移到 ${slot(to).md}`);return}
+    if(to!=null&&to!==cur){const p=clone(get('plan'));const [m]=p.days[cur].items.splice(e.oldIndex,1);p.days[to].items.push(m);sortItems(p.days[to]);commit('plan',p,`「${m.title}」從 ${slot(cur).md} 拖到 ${slot(to).md}`);toastUndo(`已移到 ${slot(to).md}${cw(m,to)}`);return}
     if(e.oldIndex===e.newIndex){flushPending();return}const p=clone(get('plan'));const d=p.days[cur];const [m]=d.items.splice(e.oldIndex,1);d.items.splice(e.newIndex,0,m);commit('plan',p,`${slot(cur).md}「${m.title}」移到第 ${e.newIndex+1} 個`)}})}
   centerIn($('#tabs'),$('#tabs .tab.on'))}
 let dropTab=null;
@@ -914,7 +918,7 @@ function renderEatBody(){const box=$('#eatbody');if(!box)return;const _r=$('#fca
     if(eatTab==='food'){const F=get('food'),valid=new Set(F.cats.map(c=>c.id));const orphan=F.items.some(f=>!valid.has(f.cat));const a=foodCat??'all';
       const list=F.items.filter(f=>(a==='all'||(a==='none'?!valid.has(f.cat):f.cat===a))&&(foodType==='all'||(foodType==='none'?!f.type:(f.type==='drink'?'cafe':f.type)===foodType)));
       h+=`<div class="filt"><div class="frow"><span class="flab">地區</span><div class="chips" id="fcatrow">${[['all','全部'],...F.cats.map(c=>[c.id,c.name]),...(orphan?[['none','未分類']]:[])].map(([id,n])=>`<button class="chip${a===id?' on':''}" data-act="fcat" data-id="${id}">${esc(n)}${a===id&&id!=='all'&&id!=='none'?`<span class="cped" data-act="catedit" data-id="${id}" aria-label="編輯地區">${ic('pencil','s')}</span>`:''}</button>`).join('')}<button class="chip dash" data-act="catadd">${ic('plus','s')} 地區</button></div></div>
-      <div class="frow"><span class="flab">類型</span><div class="seg sm">${[['all','全部'],...FTYPES,...(F.items.some(f=>!f.type)?[['none','未分類']]:[])].map(([id,n])=>`<button class="${foodType===id?'on':''}" data-act="ftype" data-id="${id}">${n}</button>`).join('')}</div></div></div>
+      <div class="frow"><span class="flab">類型</span><div class="seg sm">${[['all','全部'],...ftypes(),...(F.items.some(f=>!f.type)?[['none','未分類']]:[])].map(([id,n])=>`<button class="${foodType===id?'on':''}" data-act="ftype" data-id="${id}">${n}</button>`).join('')}</div></div></div>
       <div class="rows">${list.map(foodCard).join('')||'<div class="empty">沒有符合的店家</div>'}</div><button class="btn y" data-act="foodedit" data-cat="${a}">${ic('plus','s')} 新增店家</button>`}
     if(eatTab==='shop'){const it=get('shop').items,d=it.filter(x=>x.done).length,G={},U='還沒決定在哪買';it.forEach(p=>{const k=(p.where||'').trim()||U;(G[k]=G[k]||[]).push(p)});const keys=Object.keys(G).sort((x,y)=>(x===U)-(y===U));
       h+=`<div class="muted small">買到 ${d}/${it.length} · 依「在哪買」分組</div>${keys.map(k=>`<div><div class="shopg"><span>${esc(k)}</span><span>${G[k].filter(x=>x.done).length}/${G[k].length}</span></div><div class="rows">${G[k].map(shopRow).join('')}</div></div>`).join('')||'<div class="empty">還沒有想買的東西</div>'}<button class="btn y" data-act="shopedit">${ic('plus','s')} 新增想買</button>`}
@@ -1019,7 +1023,7 @@ function form({title,fields,data={},onSave,onDelete,note}){if(App.tripId&&roBloc
     F.filter(f=>f.sug).forEach(f=>{const e=sh.querySelector('#ff_'+f.k),box=sh.querySelector('#ffs_'+f.k);const paint=()=>{const q=nzS(e.value);const ex=f.sug.find(n=>nzS(n)===q);const L=q?f.sug.filter(n=>nzS(n).includes(q)&&nzS(n)!==q).slice(0,5):[];box.innerHTML=(ex?`<span class="sugon">✓ ${esc(ex)}</span>`:'')+L.map(n=>`<button type="button" class="chip" data-v="${esc(n)}">${esc(n)}</button>`).join('');box.querySelectorAll('button').forEach(b=>b.onclick=()=>{e.value=b.dataset.v;paint()});f.onSug&&f.onSug(sh,ex||null)};e.addEventListener('input',paint);paint()});
     const mb=sh.querySelector('#ff_more');if(mb)mb.onclick=()=>{const mf=sh.querySelector('#ff_mfs');mf.hidden=!mf.hidden;mb.textContent=mf.hidden?'更多選項 ▾':'收起 ▴'};
     sh.querySelector('#ff_ok').onclick=async()=>{const v={};let bad=false;F.forEach(f=>{if(f.type==='loc'){const txt=sh.querySelector('#ff_'+f.k).value.trim();const sel=LOCSEL[f.k];if(!txt)v[f.k]=null;else if(sel&&sel.name===txt)v[f.k]=sel;else{bad=true}return}if(f.type==='photos'){v[f.k]=PHSEL[f.k].slice();return}if(f.type==='recs'){v[f.k]=RECSEL[f.k].filter(r=>String(r.n||'').trim()).map(r=>Object.assign({},r,{n:String(r.n).trim(),note:String(r.note||'').trim(),kr:String(r.kr||'').trim()}));return}if(f.type==='multi'||f.type==='wk'){v[f.k]=[...sh.querySelectorAll(`[data-ff="${f.k}"]:checked`)].map(x=>f.type==='wk'?+x.value:x.value)}else{const e=sh.querySelector('#ff_'+f.k);v[f.k]=f.type==='cb'?e.checked:e.value.trim()}});if(bad){toast('地點請按「搜尋」後點選一個結果');return}const r=await onSave(v);if(r!==false)closeSheet()};
-    const paintPH=k=>{const el=sh.querySelector('#ffp_'+k);if(el){el.innerHTML=prow('form:'+k,PHSEL[k],true)||'<span class="hint">還沒有照片</span>';hydratePics(el);el.querySelectorAll('[data-rmph]').forEach(b=>b.onclick=ev=>{ev.stopPropagation();PHSEL[k].splice(+b.dataset.k,1);paintPH(k)})}};
+    const paintPH=k=>{const el=sh.querySelector('#ffp_'+k);if(el){el.innerHTML=prow('form:'+k,PHSEL[k],true)||'';hydratePics(el);el.querySelectorAll('[data-rmph]').forEach(b=>b.onclick=ev=>{ev.stopPropagation();PHSEL[k].splice(+b.dataset.k,1);paintPH(k)})}};
     F.filter(f=>f.type==='photos').forEach(f=>{paintPH(f.k);const inp=sh.querySelector(`[data-ffph="${f.k}"]`);inp.onchange=async()=>{const fs=[...inp.files];inp.value='';const ids=await storeFiles(fs);PHSEL[f.k].push(...ids);paintPH(f.k)}});
     const ROPEN={};const paintRec=k=>{const box=sh.querySelector('#ffrc_'+k);if(!box)return;const o=ROPEN[k];
       box.innerHTML=RECSEL[k].map((r,i)=>i===o?`<div class="rece"><input type="text" data-ri="${i}" data-rf="n" value="${esc(r.n||'')}" placeholder="品名"><label class="rl">點餐用韓文（給店員看）<input type="text" data-ri="${i}" data-rf="kr" value="${esc(r.kr||'')}" placeholder="例如：덜 달게 해주세요"></label><label class="rl">我的點法<textarea data-ri="${i}" data-rf="note" rows="3" placeholder="例如：\n少糖\n冰的">${esc(r.note||'')}</textarea></label><div class="rbtns"><button type="button" class="chip${r.star?' on':''}" data-rstar="${i}">${ic('star','s')} 必點</button><button type="button" class="chip" data-rdel="${i}">刪除</button><button type="button" class="chip" data-rclose="1">收起</button></div></div>`
@@ -1044,34 +1048,33 @@ function shopStores(){const c={};get('shop').items.forEach(p=>{const w=(p.where|
 const shopEdit=(id,q,store)=>{const W={k:'where',l:'在哪買',ph:'點下面的店名，或自己打新的',chips:shopStores()};
   if(id)return editList('shop',id,[{k:'name',l:'品項'},W,{k:'who',l:'誰要的'},{k:'price',l:'價格（當地幣）',type:'num'},{k:'note',l:'備註',type:'ta'},{k:'link',l:'參考連結'},{k:'photos',l:'照片',type:'photos'},{k:'done',l:'買到了',type:'cb'}],'編輯想買','購物',null,{},q);
   if(roBlock())return;
-  form({title:store?`加到「${store}」`:'想買',data:{where:store||''},fields:[{k:'name',l:'品項（一行一樣）',type:'ta',ph:'例如：\n香蕉牛奶\n辛拉麵'},W,{k:'who',l:'誰要的',more:true},{k:'note',l:'備註',type:'ta',more:true},{k:'price',l:'價格（當地幣，只有一樣時）',type:'num',more:true},{k:'link',l:'參考連結（只有一樣時）',more:true},{k:'photos',l:'照片（只有一樣時）',type:'photos',more:true}],
+  form({title:store?`加到「${store}」`:'想買',data:{where:store||''},fields:[{k:'name',l:'品項（一行一樣）',type:'ta',ph:EX('shop')},W,{k:'who',l:'誰要的',more:true},{k:'note',l:'備註',type:'ta',more:true},{k:'price',l:'價格（當地幣，只有一樣時）',type:'num',more:true},{k:'link',l:'參考連結（只有一樣時）',more:true},{k:'photos',l:'照片（只有一樣時）',type:'photos',more:true}],
     onSave:v=>{const names=String(v.name||'').split('\n').map(x=>x.trim()).filter(Boolean);if(!names.length){toast('請填品項');return false}
       const nd=clone(get('shop')),one=names.length===1;let skip=0;names.forEach(nm=>{if(nd.items.some(x=>nzS(x.name)===nzS(nm)&&nzS(x.where)===nzS(v.where))){skip++;return}const n={id:uid(),name:nm,where:v.where,who:v.who,note:v.note,done:false,photos:[]};if(one)Object.assign(n,{price:v.price,link:v.link,photos:v.photos||[]});nd.items.push(n)});
       if(skip===names.length){toast('這些都已經在清單裡了');return}if(skip)setTimeout(()=>toast(`有 ${skip} 樣已經在清單裡，沒有重複加`),400);commit('shop',nd,one?`購物：新增「${names[0]}」`:`購物：新增 ${names.length} 樣到「${v.where||'還沒決定在哪買'}」`)}})};
-const poolEdit=(id,q)=>!id&&q?poolNew():editList('pool',id,[{k:'title',l:'地點名稱'},{k:'cat',l:'地區',type:'select',opts:[['','未分類'],...get('food').cats.map(c=>[c.id,c.name])]},{k:'kr',l:'當地名稱（地圖用）'},{k:'note',l:'備註',type:'ta'},{k:'link',l:'參考連結'},{k:'photos',l:'照片',type:'photos'}],id?'編輯收藏':'想去','景點收藏',null,{},q);
+const poolEdit=(id,q)=>!id&&q?poolNew():editList('pool',id,[{k:'title',l:'地點名稱'},{k:'cat',l:'地區',type:'select',opts:[['','未分類'],...get('food').cats.map(c=>[c.id,c.name])]},{k:'kr',l:'當地名稱（地圖用）'},{k:'note',l:'備註',type:'ta'},{k:'link',l:'參考連結'},{k:'photos',l:'照片',type:'photos'}],id?'編輯景點':'景點','景點',null,{},q);
 const goOpts=()=>Object.entries(GO).map(([k,v])=>[k,v[0]]);
 const dayOpts=()=>Array.from({length:App.meta.days},(_,i)=>[String(i),`D${i+1} ${slotLabel(i)} ${day(i).theme}`]);
 function sortItems(d){d.items.sort((a,b)=>(a.t||'99').localeCompare(b.t||'99'))}
-const linesToItems=s=>String(s||'').split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const m=l.match(/^(\d{1,2}:\d{2})?\s*(.*?)(?:\s*\|\s*(.*))?$/);return{id:uid(),t:(m[1]||'').padStart(5,'0'),title:m[2]||l,kr:m[3]||'',go:'walk',note:'',must:false}});
+const linesToItems=s=>String(s||'').split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const m=l.match(/^(\d{1,2}:\d{2})?\s*(.*?)(?:\s*\|\s*(.*))?$/);return{id:uid(),t:m[1]?m[1].padStart(5,'0'):'',title:m[2]||l,kr:m[3]||'',go:'walk',note:'',must:false}});
 const itemsToLines=a=>(a||[]).map(x=>`${x.t||''} ${x.title}${x.kr?' | '+x.kr:''}`.trim()).join('\n');
 
 function editItem(id,preset){const it=id?day(cur).items.find(x=>x.id===id):Object.assign({id:uid(),t:'',title:'',go:'walk',kr:'',note:'',must:false},preset||{});if(!it)return;
-  form({title:id?'編輯行程':'新增行程',data:Object.assign({},it,{day:String(preset&&preset._day!=null?preset._day:cur)}),fields:[{k:'t',l:'時間',type:'time'},{k:'title',l:'名稱'},{k:'go',l:'怎麼過去（交通方式）',type:'select',opts:goOpts()},{k:'min',l:'交通大約幾分鐘（選填）',type:'num'},{k:'kr',l:'當地名稱（導航用）'},{k:'note',l:'備註',type:'ta'},{k:'hours',l:'營業／開放時間（選填）'},{k:'brk',l:'休息時間（選填）'},{k:'must',l:'必去',type:'cb'},{k:'meal',l:'這是用餐（會提醒 Break Time）',type:'cb'},{k:'closed',l:'公休日',type:'wk'},{k:'photos',l:'照片',type:'photos'},{k:'day',l:'放在哪一天',type:'select',opts:dayOpts()}],
+  form({title:id?'編輯行程':'新增行程',data:Object.assign({},it,{day:String(preset&&preset._day!=null?preset._day:cur)}),fields:[{k:'t',l:'時間',type:'time'},{k:'title',l:'名稱'},{k:'go',l:'怎麼過去（交通方式）',type:'select',opts:goOpts()},{k:'min',l:'交通大約幾分鐘（選填）',type:'num'},{k:'kr',l:'當地名稱（導航用）'},{k:'note',l:'備註',type:'ta'},{k:'hours',l:'營業／開放時間（選填）'},{k:'brk',l:'休息時間（選填）'},{k:'must',l:'必去',type:'cb'},{k:'meal',l:'這是用餐',type:'cb'},{k:'closed',l:'公休日',type:'wk'},{k:'photos',l:'照片',type:'photos'},{k:'day',l:'放在哪一天',type:'select',opts:dayOpts()}],
   onSave:v=>{if(!v.title){toast('請填名稱');return false}const np=clone(get('plan')),to=+v.day;const n=Object.assign({},it,v);delete n.day;delete n._day;if((v.kr||'')!==(it.kr||''))delete n.foodId;linkFood(n);
     if(id){const d=np.days[cur],k=d.items.findIndex(x=>x.id===id);if(to===cur)d.items[k]=n;else{d.items.splice(k,1);np.days[to].items.push(n);sortItems(np.days[to])}}else{np.days[to].items.push(n);sortItems(np.days[to])}
     commit('plan',np,id?(to===cur?`${slot(cur).md} 修改「${v.title}」`:`「${v.title}」從 ${slot(cur).md} 移到 ${slot(to).md}`):`${slot(to).md} 新增「${v.title}」`)},
   onDelete:id?()=>{const np=clone(get('plan'));np.days[cur].items=np.days[cur].items.filter(x=>x.id!==id);commit('plan',np,`${slot(cur).md} 刪除「${it.title}」`)}:null})}
 function editDay(){const c=day(cur);const pb=c.planB||{title:'',note:'',items:[]};
   form({title:`編輯 D${cur+1} ${slotLabel(cur)}`,data:{theme:c.theme,area:c.area,loc:c.loc||null,icon:c.icon,tip:c.tip,areas:c.areas||[],pbt:pb.title,pbn:pb.note,pbi:itemsToLines(pb.items)},
-   fields:[{k:'theme',l:'這天的主題'},{k:'area',l:'地區'},{k:'loc',l:'天氣地點（不填就用旅程預設地點）',type:'loc'},{k:'icon',l:'小圖示',type:'select',opts:DAYICONS},{k:'tip',l:'提示（顯示在時間軸上方）',type:'ta'},{k:'areas',l:'這天要顯示的美食類別',type:'multi',opts:get('food').cats.map(x=>[x.id,x.name])},
-     {k:'pbt',l:'雨雪備案標題',ph:'例如：太冷・大雪'},{k:'pbn',l:'備案說明',type:'ta'},{k:'pbi',l:'備案行程（一行一個）',type:'ta',ph:'10:00 國立古宮博物館 | 국립고궁박물관',hint:'格式：時間 名稱 | 當地名稱（當地名稱可省略）'}],
-   onSave:v=>{const np=clone(get('plan')),d=np.days[cur];Object.assign(d,{theme:v.theme,area:v.area,loc:v.loc,icon:v.icon,tip:v.tip,areas:v.areas});d.planB=(v.pbt||v.pbn||v.pbi)?{title:v.pbt||'備案',note:v.pbn,items:linesToItems(v.pbi).map(x=>{const o=(pb.items||[]).find(y=>y.title===x.title&&(y.kr||'')===(x.kr||''));return linkFood(o?Object.assign(clone(o),{t:x.t}):x)})}:null;commit('plan',np,`修改 ${slot(cur).md} 的主題與設定`)}})}
+   fields:[{k:'theme',l:'這天的主題'},{k:'area',l:'地區'},{k:'loc',l:'天氣地點',type:'loc'},{k:'icon',l:'小圖示',type:'select',opts:DAYICONS},{k:'tip',l:'提示',type:'ta'},{k:'areas',l:'這天的美食地區',type:'multi',opts:get('food').cats.map(x=>[x.id,x.name])}],
+   onSave:v=>{const np=clone(get('plan')),d=np.days[cur];Object.assign(d,{theme:v.theme,area:v.area,loc:v.loc,icon:v.icon,tip:v.tip,areas:v.areas});commit('plan',np,`修改 ${slot(cur).md} 的主題與設定`)}})}
 function editFood(id,cat,quick){const F=get('food');const it=id?F.items.find(x=>x.id===id):{id:uid(),cat:cat&&cat!=='all'&&cat!=='none'?cat:'',recs:[]};if(!it)return;const q=!!quick;
-  form({title:id?'編輯店家':(q?'想吃':'新增店家'),data:it,fields:[{k:'name',l:'店名（中文）'},{k:'cat',l:'地區',type:'select',opts:[['','未分類'],...F.cats.map(c=>[c.id,c.name])]},{k:'type',l:'類型',type:'select',opts:[['','未分類'],...FTYPES]},{k:'kr',l:'當地店名（導航、複製用）',more:true},{k:'hours',l:'營業時間',more:true},{k:'brk',l:'休息時間（Break Time）',more:true},{k:'closed',l:'公休日',type:'wk',more:true},{k:'note',l:'注意事項（整家店的，例如要排隊、預約）',type:'ta',more:true},{k:'photos',l:'照片',type:'photos',more:true},{k:'all',l:'全分店搜尋名稱（選填）',more:true},{k:'u',l:'地圖連結（選填，例如 naver.me 短網址）',more:true}],
+  form({title:id?'編輯店家':(q?'想吃':'新增店家'),data:it,fields:[{k:'name',l:'店名（中文）'},{k:'cat',l:'地區',type:'select',opts:[['','未分類'],...F.cats.map(c=>[c.id,c.name])]},{k:'type',l:'類型',type:'select',opts:[['','未分類'],...ftypes()]},{k:'kr',l:'當地店名（導航、複製用）',more:true},{k:'hours',l:'營業時間',more:true},{k:'brk',l:'休息時間（Break Time）',more:true},{k:'closed',l:'公休日',type:'wk',more:true},{k:'note',l:'注意事項',type:'ta',more:true},{k:'photos',l:'照片',type:'photos',more:true},{k:'all',l:'全分店搜尋名稱',more:true},{k:'u',l:'地圖連結',more:true}],
    onSave:v=>{if(!v.name){toast('請填店名');return false}const nd=clone(get('food'));const n=Object.assign({},it,v);delete n.must;if(id)nd.items[nd.items.findIndex(x=>x.id===id)]=n;else nd.items.push(n);commit('food',nd,`美食：${id?'修改':'新增'}「${v.name}」`)},
    onDelete:id?()=>{const nd=clone(get('food'));nd.items=nd.items.filter(x=>x.id!==id);commit('food',nd,`美食：刪除「${it.name}」`)}:null})}
 function editCat(id){const F=get('food');const c=id?F.cats.find(x=>x.id===id):{id:uid(),name:''};if(!c)return;const cnt=F.items.filter(f=>f.cat===c.id).length;
-  form({title:id?'編輯美食類別':'新增美食類別',note:id&&cnt?`這個類別有 ${cnt} 家店，刪除類別後店家會移到「未分類」。`:'',data:c,fields:[{k:'name',l:'類別名稱',ph:'例如：弘大・延南'}],
+  form({title:id?'編輯地區':'新增地區',note:id&&cnt?`這個地區有 ${cnt} 家店，刪除後會移到「未分類」。`:'',data:c,fields:[{k:'name',l:'地區名稱',ph:EX('cat')}],
    onSave:v=>{if(!v.name){toast('請填名稱');return false}const nd=clone(get('food'));if(id)nd.cats.find(x=>x.id===id).name=v.name;else nd.cats.push({id:c.id,name:v.name});foodCat=c.id;commit('food',nd,`美食類別：${id?'改名':'新增'}「${v.name}」`)},
    onDelete:id?()=>{const nd=clone(get('food'));nd.cats=nd.cats.filter(x=>x.id!==id);foodCat='all';commit('food',nd,`美食類別：刪除「${c.name}」`)}:null})}
 function editLTab(id){const L=get('lists');const t=id?L.tabs.find(x=>x.id===id):{id:uid(),name:'',groups:[]};
@@ -1090,13 +1093,13 @@ function editInfo(part,id){const I=clone(get('info'));
   if(part==='flight'){const f=id?I.flights.find(x=>x.id===id):{id:uid()};form({title:id?'編輯航班':'新增航班',data:f,fields:[{k:'label',l:'標題',ph:'去程 1/16（六）'},{k:'from',l:'出發地'},{k:'dep',l:'起飛時間'},{k:'to',l:'目的地'},{k:'arr',l:'抵達時間'},{k:'dur',l:'飛行時間'},{k:'extra',l:'備註',ph:'航廈、航空公司、訂位代號'}],
     onSave:v=>{const n=Object.assign({},f,v);if(id)I.flights[I.flights.findIndex(x=>x.id===id)]=n;else I.flights.push(n);commit('info',I,`航班：${id?'修改':'新增'}「${v.label||v.from+'→'+v.to}」`)},onDelete:id?()=>{I.flights=I.flights.filter(x=>x.id!==id);commit('info',I,'航班：刪除一筆')}:null});return}
   if(part==='stay'){const j=id;I.stays=I.stays||[];const st=j!=null?I.stays[j]:{id:uid(),from:0,to:App.meta.days-1};if(!st)return;
-    form({title:j!=null?'編輯住宿':'新增住宿',data:Object.assign({},st,{from:String(st.from??0),to:String(st.to??App.meta.days-1),rows:(st.rows||[]).map(r=>r.join(' | ')).join('\n')}),fields:[{k:'name',l:'住宿名稱'},{k:'kr',l:'當地名稱（給司機看）'},{k:'addr',l:'地址'},{k:'tel',l:'電話',ph:'例如 +82 2-1234-5678'},{k:'from',l:'入住日',type:'select',opts:dayOpts()},{k:'to',l:'退房日',type:'select',opts:dayOpts()},{k:'station',l:'最近車站',more:true},{k:'nights',l:'備註（例如：共 7 晚）',more:true},{k:'naver',l:'地圖連結',more:true},{k:'rows',l:'從住宿出發的交通（一行一個）',type:'ta',hint:'格式：目的地 | 怎麼去',more:true}],
+    form({title:j!=null?'編輯住宿':'新增住宿',data:Object.assign({},st,{from:String(st.from??0),to:String(st.to??App.meta.days-1),rows:(st.rows||[]).map(r=>r.join(' | ')).join('\n')}),fields:[{k:'name',l:'住宿名稱'},{k:'kr',l:'當地名稱（給司機看）'},{k:'addr',l:'地址'},{k:'tel',l:'電話',ph:EX('tel')},{k:'from',l:'入住日',type:'select',opts:dayOpts()},{k:'to',l:'退房日',type:'select',opts:dayOpts()},{k:'station',l:'最近車站',more:true},{k:'nights',l:'備註',more:true},{k:'naver',l:'地圖連結',more:true},{k:'rows',l:'從住宿出發的交通（一行一個）',type:'ta',hint:'格式：目的地 | 怎麼去',more:true}],
       onSave:v=>{if(!v.name){toast('請填住宿名稱');return false}const n=Object.assign({},st,v,{from:+v.from,to:Math.max(+v.from,+v.to),rows:v.rows.split('\n').map(l=>l.split('|').map(x=>x.trim())).filter(r=>r[0])});if(j!=null)I.stays[j]=n;else I.stays.push(n);commit('info',I,`住宿：${j!=null?'修改':'新增'}「${v.name}」`)},
       onDelete:j!=null?()=>{I.stays.splice(j,1);commit('info',I,`住宿：刪除「${st.name}」`)}:null});return}
   if(part==='links'){form({title:'編輯參考連結',data:{l:(I.links||[]).map(l=>l.join(' | ')).join('\n')},fields:[{k:'l',l:'連結（一行一個）',type:'ta',hint:'格式：名稱 | 網址'}],onSave:v=>{I.links=v.l.split('\n').map(l=>l.split('|').map(x=>x.trim())).filter(r=>r[0]&&r[1]);commit('info',I,'修改參考連結')}})}}
 const TRIP_ICONS=[['','行李箱（預設）'],['zombie','殭屍'],['pirate','海盜帽'],['fish','鱒魚'],['plane','飛機'],['palace','宮殿'],['wave','海邊'],['tower','高塔'],['tree','森林'],['mount','山']];
-function editTrip(){const m=App.meta;form({title:'旅程設定',note:'天數變少時，多出來那幾天的行程會被移除（可在編輯紀錄復原）。',data:Object.assign({},m,{people:(m.people||[]).join(', '),members:(m.members||[]).join(', '),viewers:(m.viewers||[]).join(', ')}),
-  fields:[{k:'name',l:'旅程名稱'},{k:'sub',l:'地區'},{k:'country',l:'國家（決定地圖、語音、時區）',type:'select',opts:Object.entries(COUNTRY).map(([k,v])=>[k,v.n])},{k:'cur',l:'當地幣別',type:'select',opts:Object.entries(CUR).map(([k,v])=>[k,v[1]+' '+v[0]])},{k:'loc',l:'天氣預設地點',type:'loc'},{k:'start',l:'出發日期',type:'date'},{k:'days',l:'天數',type:'num'},{k:'people',l:'同行的人（逗號分開，OOTD 會用到）'},{k:'icon',l:'旅程列表的圖示',type:'select',opts:TRIP_ICONS},{k:'members',l:'可以編輯的 Google 帳號（逗號分開，自己會自動加入）',hide:!canManage()},{k:'viewers',l:'只能看的 Google 帳號（逗號分開；看得到行程，但不能修改）',hide:!canManage()}],
+function editTrip(){const m=App.meta;form({title:'旅程設定',note:'',data:Object.assign({},m,{people:(m.people||[]).join(', '),members:(m.members||[]).join(', '),viewers:(m.viewers||[]).join(', ')}),
+  fields:[{k:'name',l:'旅程名稱'},{k:'sub',l:'地區'},{k:'country',l:'國家',type:'select',opts:Object.entries(COUNTRY).map(([k,v])=>[k,v.n])},{k:'cur',l:'當地幣別',type:'select',opts:Object.entries(CUR).map(([k,v])=>[k,v[1]+' '+v[0]])},{k:'loc',l:'天氣預設地點',type:'loc'},{k:'start',l:'出發日期',type:'date'},{k:'days',l:'天數',type:'num'},{k:'people',l:'同行的人（逗號分開）'},{k:'icon',l:'旅程列表的圖示',type:'select',opts:TRIP_ICONS},{k:'members',l:'可以編輯的 Google 帳號（逗號分開，自己會自動加入）',hide:!canManage()},{k:'viewers',l:'只能看的 Google 帳號（逗號分開；看得到行程，但不能修改）',hide:!canManage()}],
   onSave:async v=>{const n=Math.max(1,Math.min(30,parseInt(v.days)||m.days));const nm=Object.assign({},m,{name:v.name||m.name,sub:v.sub,start:v.start||m.start,days:n,people:splitList(v.people),loc:v.loc,cur:v.cur,icon:v.icon||''});if(v.country!==m.country){const P0=COUNTRY[v.country];Object.assign(nm,{country:v.country,lang:P0.lang,map:P0.map,tz:P0.tz})}
     if(v.cur!==m.cur){commit('fx',{rate:CUR[v.cur][2],at:''},`幣別改成${CUR[v.cur][1]}`);toast('幣別改了，記得到匯率換算更新匯率')}if(canManage()){nm.members=Array.from(new Set([...splitList(v.members).map(s=>s.toLowerCase()),myEmail()]));nm.viewers=Array.from(new Set(splitList(v.viewers).map(s=>s.toLowerCase()))).filter(x=>!nm.members.includes(x));syncAccess([...nm.members,...nm.viewers])}
     if(n!==m.days){const np=clone(get('plan'));while(np.days.length<n)np.days.push({id:'c'+uid(),icon:'cal',area:'',theme:`第 ${np.days.length+1} 天`,tip:'',areas:[],items:[],planB:null});np.days=np.days.slice(0,n);commit('plan',np,`天數改成 ${n} 天`)}
@@ -1104,7 +1107,7 @@ function editTrip(){const m=App.meta;form({title:'旅程設定',note:'天數變�
     await saveMeta(nm,'修改旅程設定')},
   })}
 function pickDay(title,onPick,ex){openSheet(`<h3>${esc(title)}</h3><div class="daypick">${Array.from({length:App.meta.days},(_,i)=>{const s=slot(i);return `<button data-pick="${i}" ${i===ex?'disabled':''}>D${i+1}<br>${s.md}（${WD[s.w]}）<br><span class="small">${esc(day(i).area||'')}</span></button>`}).join('')}</div><div class="acts"><button class="btn" data-act="close">取消</button></div>`,sh=>sh.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{closeSheet();onPick(+b.dataset.pick)}))}
-function fxEdit(){const f=get('fx'),C=curInfo();form({title:'改成我換到的匯率',note:`輸入 ${C[0]}1 等於多少台幣。例如在換錢所用 NT$10,000 換到 ${C[0]}420,000，就是 10000 ÷ 420000 ≈ 0.0238。`,data:{r:f.rate},fields:[{k:'r',l:`${C[0]}1 = NT$`,type:'num'}],onSave:v=>{const r=parseFloat(v.r);if(!(r>0)){toast('請輸入數字');return false}commit('fx',{rate:r,at:new Date().toLocaleDateString('zh-TW'),manual:true},`匯率改成 ${C[0]}1 = NT$${r}`)}})}
+function fxEdit(){const f=get('fx'),C=curInfo();form({title:'改成我換到的匯率',note:'',data:{r:f.rate},fields:[{k:'r',l:`${C[0]}1 = NT$`,type:'num'}],onSave:v=>{const r=parseFloat(v.r);if(!(r>0)){toast('請輸入數字');return false}commit('fx',{rate:r,at:new Date().toLocaleDateString('zh-TW'),manual:true},`匯率改成 ${C[0]}1 = NT$${r}`)}})}
 function bigCard(zh,kr){const d=document.createElement('div');d.className='bigcard';d.innerHTML=`<div><div class="muted">${esc(zh)}</div><div class="kr">${esc(kr)}</div>${'speechSynthesis' in window?`<div class="acts2"><button class="btn big m" data-say="1">${ic('sound')} 唸出來</button></div>`:''}<p class="muted">點空白處關閉</p></div>`;d.onclick=e=>{if(e.target.closest('[data-say]')){say(kr);return}d.remove()};document.body.appendChild(d)}
 const NOVELTY=/^(Eddy|Flo|Grandma|Grandpa|Reed|Rocko|Sandy|Shelley|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Good News|Jester|Organ|Superstar|Trinoids|Whisper|Wobble|Zarvox)\b/;
 const VPREF={ko:['Yuna','유나'],ja:['Kyoko','O-ren','Hattori'],th:['Kanya'],en:['Samantha']};
@@ -1185,7 +1188,7 @@ document.addEventListener('click',async e=>{
   case 'sched':schedSheet(a.dataset.k,id);break;
   case 'saveadd':saveAdd();break;
   case 'fcatpick':{const F=get('food'),valid=new Set(F.cats.map(c=>c.id));const a0=foodCat??'all';pickSheet('地區',[['all','全部地區'],...F.cats.map(c=>[c.id,c.name]),...(F.items.some(f=>!valid.has(f.cat))?[['none','未分類']]:[])],a0,v=>{foodCat=v;renderEatBody()},isRO()?'':`<div class="filtbar" style="justify-content:center"><button class="lnk" data-act="catadd">＋ 新增地區</button>${a0!=='all'&&a0!=='none'?`<button class="lnk" data-act="catedit" data-id="${a0}">編輯「${esc((F.cats.find(c=>c.id===a0)||{}).name||'')}」</button>`:''}</div>`);break}
-  case 'ftypepick':pickSheet('類型',[['all','全部類型'],...FTYPES,...(get('food').items.some(f=>!f.type)?[['none','未分類']]:[])],foodType,v=>{foodType=v;renderEatBody()});break;
+  case 'ftypepick':pickSheet('類型',[['all','全部類型'],...ftypes(),...(get('food').items.some(f=>!f.type)?[['none','未分類']]:[])],foodType,v=>{foodType=v;renderEatBody()},isRO()?'':`<div class="filtbar" style="justify-content:center"><button class="lnk" data-act="typeadd">＋ 新增類型</button>${foodType!=='all'&&foodType!=='none'?`<button class="lnk" data-act="typeedit" data-id="${foodType}">編輯「${esc((ftypes().find(x=>x[0]===foodType)||[])[1]||'')}」</button>`:''}</div>`);break;
   case 'tpage':{const k=a.dataset.k,pg={k,back:view==='today'?'今天':'更多',title:TPT[k][0],right:TPT[k][1]};if(view==='tools')pushPg(pg);else openIn('tools',pg);break}
   case 'logsheet':openIn('tools',{k:'log',back:'更多',title:'修改紀錄'});break;
   case 'kolist':openIn('tools',{k:'ko',back:'今天',title:'救急卡',right:TPT.ko[1]});break;
@@ -1201,7 +1204,7 @@ document.addEventListener('click',async e=>{
   case 'aiapply':aiApply();break;
   case 'overwrite':pickOverwrite();break;
   case 'toastgo':{const f=TOASTFN;TOASTFN=null;$('#toast').hidden=true;f&&f();break}
-  case 'daymenu':openSheet(`<div class="shd"><span></span><h3>${slotLabel(cur)}</h3><button class="lk b" data-act="close">完成</button></div><div class="fg" style="padding:0">${isRO()?'':rowH({nm:'編輯這天',sb:'主題、地區、提示、天氣地點、備案',act:'editday'})}${rowH({nm:'複製這天行程',sb:'可以貼到 LINE',act:'copyday'})}${isRO()?'':rowH({nm:'和別天整天互換',act:'swap'})+rowH({nm:'依時間重新排序',act:'sort'})}</div>`);break;
+  case 'daymenu':openSheet(`<div class="shd"><span></span><h3>${slotLabel(cur)}</h3><button class="lk b" data-act="close">完成</button></div><div class="fg" style="padding:0">${isRO()?'':rowH({nm:'編輯這天',act:'editday'})}${rowH({nm:'複製這天行程',act:'copyday'})}${isRO()?'':rowH({nm:'和別天整天互換',act:'swap'})+rowH({nm:'依時間重新排序',act:'sort'})}</div>`);break;
   case 'close':closeSheet();break;
   case 'trips':closeSheet();goTrips();break;
   case 'open':openTrip(id);break;
@@ -1254,7 +1257,7 @@ document.addEventListener('click',async e=>{
   case 'foodedit':editFood(id,a.dataset.cat);break;
   case 'ate':{const nd=clone(get('food')),f=nd.items.find(x=>x.id===id);if(!f)break;if(!f.ate&&hasAte(f)){toast('這家是行程按「已到」自動標的，到行程取消打卡就會取消');break}f.ate=!f.ate;commit('food',nd,`美食：${f.name} ${f.ate?'吃過':'取消吃過'}`);break}
   case 'addfood':{const f=get('food').items.find(x=>x.id===id);pickDay(`「${f.name}」排進哪一天？`,i=>{cur=i;show('plan',false);renderPlan(true);editItem(null,{title:f.name,kr:f.kr,meal:true,foodId:f.id,note:(f.recs||[]).length?'推薦：'+f.recs.map(r=>(r.star?'★':'')+r.n).join('、'):'',_day:i})});break}
-  case 'poolto':{const p=get('pool').items.find(x=>x.id===id);pickDay(`「${p.title}」排進哪一天？`,i=>{cur=i;show('plan',false);renderPlan(true);editItem(null,{title:p.title,kr:p.kr||'',note:p.note||'',_day:i})});break}
+  case 'poolto':{const p=get('pool').items.find(x=>x.id===id);pickDay(`「${p.title}」排進哪一天？`,i=>{cur=i;show('plan',false);renderPlan(true);editItem(null,{title:p.title,kr:p.kr||'',note:p.note||'',poolId:p.id,_day:i})});break}
   case 'pooledit':poolEdit(id);break;
   case 'shopedit':shopEdit(id);break;
   case 'shopw':lsSet('shopW:'+App.tripId,a.dataset.k||'');renderEat();scrollTo(0,0);break;
@@ -1479,12 +1482,12 @@ function renderPlan(anim){const el=$('#v-plan');if(!el||!App.meta)return;const p
   ${c.tip?`<div class="tipx" data-act="tip">💡 ${esc(c.tip)}</div>`:''}
   <div class="grp${anim?' pop':''}" id="tl">${c.items.map(it=>planRow(it,s.w,arr)).join('')||'<div class="row empty1">這天還沒有行程，按右上角「＋」新增</div>'}</div>
   
-  ${dayPhotoSec(i)}<div class="grp">${rowH({nm:'雨雪備案',val:pb?esc(pb.title):'還沒有',act:'planb'})}${nph&&!isRO()?rowH({nm:'整理這天的照片',val:'刪除照片',act:'dayph'}):''}${rowH({nm:'這區美食',val:nf?nf+' 家':'還沒連結地區',act:'dayfood'})}${rowH({nm:'這天的設定',val:'主題、地區、互換、複製',act:'daymenu'})}</div>`;
+  ${dayPhotoSec(i)}<div class="grp">${rowH({nm:'備案',val:pb&&pb.items.length?esc(pb.title||pb.items.length+' 個'):'',act:'planb'})}${nph&&!isRO()?rowH({nm:'整理這天的照片',act:'dayph'}):''}${rowH({nm:'這區美食',val:nf?nf+' 家':'',act:'dayfood'})}${rowH({nm:'這天的設定',act:'daymenu'})}</div>`;
   hydratePics(el);bindSwipe(el);
   if(sortable){sortable.destroy();sortable=null}
   const tl=$('#tl');if(window.Sortable&&c.items.length&&!isRO()){sortable=Sortable.create(tl,{draggable:'.sw',delay:350,delayOnTouchOnly:false,touchStartThreshold:6,animation:calm()?0:160,ghostClass:'ghost',forceFallback:true,fallbackOnBody:true,filter:'.swa',
     onStart:()=>{dragging=true;dropTab=null},onEnd:e=>{dragging=false;const to=dropTab;dropTab=null;document.querySelectorAll('.dd.drop').forEach(x=>x.classList.remove('drop'));
-    if(to!=null&&to!==cur){const p=clone(get('plan'));const [m]=p.days[cur].items.splice(e.oldIndex,1);p.days[to].items.push(m);sortItems(p.days[to]);commit('plan',p,`「${m.title}」從 ${slot(cur).md} 拖到 ${slot(to).md}`);toastUndo(`已移到 ${slot(to).md}`);return}
+    if(to!=null&&to!==cur){const p=clone(get('plan'));const [m]=p.days[cur].items.splice(e.oldIndex,1);p.days[to].items.push(m);sortItems(p.days[to]);commit('plan',p,`「${m.title}」從 ${slot(cur).md} 拖到 ${slot(to).md}`);toastUndo(`已移到 ${slot(to).md}${cw(m,to)}`);return}
     if(e.oldIndex===e.newIndex){flushPending();renderPlan(false);return}const p=clone(get('plan'));const d=p.days[cur];const [m]=d.items.splice(e.oldIndex,1);d.items.splice(e.newIndex,0,m);commit('plan',p,`${slot(cur).md}「${m.title}」移到第 ${e.newIndex+1} 個`)}})}
   centerIn($('#tabs'),$('#tabs .dd.on'));renderTop()}
 function trackDrag(ev){if(!dragging)return;const t=ev.touches?ev.touches[0]:ev;if(!t)return;const el=document.elementFromPoint(t.clientX,t.clientY);const tab=el&&el.closest&&el.closest('.dd');document.querySelectorAll('.dd.drop').forEach(x=>{if(x!==tab)x.classList.remove('drop')});if(tab&&+tab.dataset.i!==cur){tab.classList.add('drop');dropTab=+tab.dataset.i}else dropTab=null}
@@ -1502,35 +1505,36 @@ function askShift(di,id,oldT,delta,title){if(!delta)return;const ids=laterIds(da
   toastAct(`後面 ${ids.length} 個也${delta>0?'往後':'往前'}移 ${Math.abs(delta)} 分？`,'一起移',()=>{const p=clone(get('plan')),d=p.days[di];d.items.forEach(x=>{if(ids.includes(x.id))x.t=fromMin(toMin(x.t)+delta)});sortItems(d);commit('plan',p,`${slot(di).md}「${title}」之後的 ${ids.length} 個行程${delta>0?'往後':'往前'}移 ${Math.abs(delta)} 分`);toastUndo('已一起移動')})}
 function bumpTime(id,delta){const p=clone(get('plan')),d=p.days[cur],it=d.items.find(x=>x.id===id);if(!it)return;const o=it.t;const m=toMin(o);if(m==null){toast('這個行程還沒有時間，點進去設定');return}
   it.t=fromMin(m+delta);sortItems(d);commit('plan',p,`${slot(cur).md}「${it.title}」${o} → ${it.t}`);setTimeout(()=>askShift(cur,id,o,delta,it.title),30)}
-function moveItem(id){const it=day(cur).items.find(x=>x.id===id);if(!it)return;pickDay(`「${it.title}」換到哪一天？`,to=>{const p=clone(get('plan'));const k=p.days[cur].items.findIndex(x=>x.id===id);const [m]=p.days[cur].items.splice(k,1);p.days[to].items.push(m);sortItems(p.days[to]);const from=slot(cur).md;if(topPg()&&topPg().k==='item')STK.plan.pop();commit('plan',p,`「${m.title}」從 ${from} 移到 ${slot(to).md}`);toastUndo(`已移到 ${slot(to).md}`)},cur)}
+function moveItem(id){const it=day(cur).items.find(x=>x.id===id);if(!it)return;pickDay(`「${it.title}」換到哪一天？`,to=>{const p=clone(get('plan'));const k=p.days[cur].items.findIndex(x=>x.id===id);const [m]=p.days[cur].items.splice(k,1);p.days[to].items.push(m);sortItems(p.days[to]);const from=slot(cur).md;if(topPg()&&topPg().k==='item')STK.plan.pop();commit('plan',p,`「${m.title}」從 ${from} 移到 ${slot(to).md}`);toastUndo(`已移到 ${slot(to).md}${cw(m,to)}`)},cur)}
 function delItem(id){const it=day(cur).items.find(x=>x.id===id);if(!it)return;const p=clone(get('plan'));p.days[cur].items=p.days[cur].items.filter(x=>x.id!==id);if(topPg()&&topPg().k==='item')STK.plan.pop();commit('plan',p,`${slot(cur).md} 刪除「${it.title}」`);toastUndo(`已刪除「${it.title}」`)}
 /* 行程詳細頁 */
-function itemPage(id){const c=day(cur),it=c.items.find(x=>x.id===id);if(!it)return null;const s=slot(cur),done=get('arrive').m[id],ws=warns(it,s.w),f=it.foodId?get('food').items.find(x=>x.id===it.foodId):foodByKr(it.kr);
+function itemPage(id){const c=day(cur),it=c.items.find(x=>x.id===id);if(!it)return null;const s=slot(cur),done=get('arrive').m[id],ws=warns(it,s.w),f=foodOf(it),pp=it.poolId?get('pool').items.find(x=>x.id===it.poolId):null;
   const H=it.hours||(f&&f.hours),B=it.brk||(f&&f.brk),g=goTxt(it);
   return `<div class="phead"><div class="subt"><span>${esc([it.t||'未定時間',g].filter(Boolean).join('・'))}</span>${it.must?'<span class="mustp">必去</span>':''}</div><div class="big">${esc(it.title)}</div>${it.kr?`<div class="subt"><span>${esc(it.kr)}</span><button class="lnk" data-copy="${esc(it.kr)}">複製</button></div>`:''}</div>
-  <div class="bb2">${it.kr?`<a class="bY" href="${esc(itLink(it))}" target="_blank" rel="noopener">${ic('nav','s')} 導航</a>`:''}<button class="bG${done?' on':''}" data-act="arrive" data-id="${id}">${done?`✓ ${fmtT(done)} 到了`:'✓ 已到'}</button></div>
+  <div class="bb2">${it.kr?`<a class="bY" href="${esc(itLink(it))}" target="_blank" rel="noopener">${ic('nav','s')} 導航</a>`:''}<button class="bG${done?' on':''}" data-act="arrive" data-id="${id}">${done?`✓ ${fmtT(done)} 到了`:'到了'}</button></div>
   ${ws.map(x=>`<div class="warnx">${ic('warn','s')} ${esc(x)}</div>`).join('')}
   ${it.flight?`<div class="grp pad">${flightBox(it.flight)}</div>`:''}
-  ${H||B||f?`<div class="grp">${H?rowH({nm:'營業',val:esc(H)}):''}${B?rowH({nm:'休息',val:esc(B)}):''}${f?rowH({nm:'店家資料',sb:esc(f.name),act:'gofood',id:f.id}):''}</div>`:''}
+  ${H||B||f||pp?`<div class="grp">${H?rowH({nm:'營業',val:esc(H)}):''}${B?rowH({nm:'休息',val:esc(B)}):''}${f?rowH({nm:'店家資料',sb:esc(f.name),act:'gofood',id:f.id}):''}${pp?rowH({nm:'景點資料',sb:esc(pp.title),act:'pooledit',id:pp.id}):''}</div>`:''}
   ${it.note?`<div class="cap">備註</div><div class="grp"><div class="note">${esc(it.note)}</div></div>`:''}
   <div class="cap">照片</div>${prow('item:'+id,it.photos)}<label class="upl">${ic('camera','s')} 加照片<input type="file" accept="image/*" multiple data-addph="item:${id}" hidden></label>
   ${isRO()?'':`<div class="grp"><div class="row" style="cursor:default"><div class="mn"><div class="nm">時間 ${esc(it.t||'未定')}</div></div><button class="btn s" data-act="tm" data-d="-15" data-id="${id}">−15</button><button class="btn s" data-act="tm" data-d="15" data-id="${id}">+15</button></div>${rowH({nm:'換到別天',act:'mvday',id})}${rowH({nm:'刪除這個行程',act:'delit',id,cls:'red',right:''})}</div>`}`}
-function planBPage(){const c=day(cur),pb=c.planB;return `<div class="big">雨雪備案</div><div class="subt"><span>${slot(cur).md}・${esc(c.theme||'')}</span></div>
-  ${pb?`<div class="grp">${rowH({nm:esc(pb.title),sb:pb.note?esc(pb.note):'',wrap:1})}</div>${pb.items.length?`<div class="grp">${pb.items.map((p,k)=>rowH({nm:esc(p.title),left:`<span class="tm">${esc(p.t||'')}</span>`,right:isRO()?'':`<button class="btn s y" data-act="useb" data-k="${k}">加入這天</button>`})).join('')}</div>${pb.items.length>1&&!isRO()?`<div class="grp">${rowH({nm:'整天換成這個備案',act:'replaceb',cls:'center',right:''})}</div>`:''}`:''}`:'<div class="empty">這天還沒有備案</div>'}
-  ${isRO()?'':`<div class="grp">${rowH({nm:'編輯備案',act:'editday'})}</div>`}`}
+function planBPage(){const c=day(cur),pb=c.planB||{title:'',note:'',items:[]},RO=isRO();return `<div class="big">備案</div><div class="subt"><span>${slot(cur).md}・${esc(c.theme||'')}</span></div>
+  ${pb.title||pb.note||!RO?`<div class="grp">${rowH({nm:esc(pb.title||'備案說明'),sb:pb.note?esc(pb.note):'',wrap:1,act:RO?'':'pbhead'})}</div>`:''}
+  ${pb.items.length?`<div class="grp">${pb.items.map((p,k)=>rowH({nm:esc(p.title),sb:p.note?esc(firstLine(p.note)):'',left:`<span class="tm">${esc(p.t||'')}</span>`,act:RO?'':'pbedit',attrs:` data-k="${k}"`,right:RO?'':`<button class="btn s y" data-act="useb" data-k="${k}">加入這天</button>`})).join('')}</div>`:''}
+  ${RO?'':`<div class="grp">${rowH({nm:'＋ 加備案',act:'pbedit',attrs:' data-k="-1"',cls:'center',right:''})}${pb.items.length>1?rowH({nm:'整天換成這個備案',act:'replaceb',cls:'center',right:''}):''}</div>`}`}
 function photosPage(i){return `<div class="big">${slot(i).md} 的照片</div><div class="cap">當天照片</div>${albumCard(i)}<div class="cap">OOTD</div><div class="ootd" style="grid-template-columns:repeat(${Math.min(people().length,3)},minmax(0,1fr))">${people().map(w=>ootdCol(i,w)).join('')}</div>`}
 function albumCard(i){const ids=((get('ootd')['d'+i]||{}).album)||[];return `${ids.length?`<div class="album">${ids.map((p,j)=>`<div class="pic">${imgTag(p,'當天照片',`data-gal="album:${i}" data-k="${j}"`)}<button data-act="delpic" data-i="${i}" data-w="album" data-j="${j}" aria-label="移除">${ic('close','s')}</button></div>`).join('')}</div>`:''}<label class="upl">${ic('image','s')} 從相簿加照片（可多選）<input type="file" accept="image/*" multiple data-up="${i}" data-w="album"></label>`}
 function ootdCol(i,w){const ids=((get('ootd')['d'+i]||{})[w])||[];return `<div class="who"><div class="small muted">${esc(w)}</div>${ids.length?`<div class="pics">${ids.map((p,j)=>`<div class="pic">${imgTag(p,w+' OOTD',`data-gal="ootd:${i}:${esc(w)}" data-k="${j}"`)}<button data-act="delpic" data-i="${i}" data-w="${esc(w)}" data-j="${j}" aria-label="移除">${ic('close','s')}</button></div>`).join('')}</div>`:''}<label class="upl">${ic('plus','s')} 加照片<input type="file" accept="image/*" multiple data-up="${i}" data-w="${esc(w)}"></label></div>`}
 
 /* 編輯行程（短表單；時間用 ±15） */
 function editItem(id,preset){const it=id?day(cur).items.find(x=>x.id===id):Object.assign({id:uid(),t:'',title:'',go:'walk',kr:'',note:'',must:false},preset||{});if(!it)return;const oldT=it.t,from=cur;
-  form({title:id?'編輯行程':'新增行程',data:Object.assign({},it,{day:String(preset&&preset._day!=null?preset._day:cur)}),fields:[{k:'title',l:'名稱'},{k:'t',l:'時間',type:'time'},{k:'day',l:'哪一天',type:'select',opts:dayOpts()},{k:'go',l:'怎麼過去',type:'select',opts:goOpts()},{k:'note',l:'備註',type:'ta'},{k:'must',l:'必去',type:'cb'},
-    {k:'min',l:'交通大約幾分鐘',type:'num',more:true},{k:'kr',l:'當地名稱（導航用）',more:true},{k:'hours',l:'營業／開放時間',more:true},{k:'brk',l:'休息時間',more:true},{k:'meal',l:'這是用餐（會提醒 Break Time）',type:'cb',more:true},{k:'closed',l:'公休日',type:'wk',more:true},{k:'photos',l:'照片',type:'photos',more:true}],
-  onSave:v=>{if(!v.title){toast('請填名稱');return false}const np=clone(get('plan')),to=+v.day;const n=Object.assign({},it,v);delete n.day;delete n._day;if((v.kr||'')!==(it.kr||''))delete n.foodId;linkFood(n);
+  form({title:id?'編輯行程':'新增行程',data:Object.assign({},it,{day:String(preset&&preset._day!=null?preset._day:cur),foodId:guessFid(it)}),fields:[{k:'title',l:'名稱'},{k:'t',l:'時間',type:'time'},{k:'day',l:'哪一天',type:'select',opts:dayOpts()},{k:'go',l:'怎麼過去',type:'select',opts:goOpts()},{k:'note',l:'備註',type:'ta'},{k:'must',l:'必去',type:'cb'},
+    {k:'min',l:'交通大約幾分鐘',type:'num',more:true},{k:'kr',l:'當地名稱（導航用）',more:true},{k:'foodId',l:'連結店家',type:'select',opts:foodOpts(),more:true},{k:'hours',l:'營業／開放時間',more:true},{k:'brk',l:'休息時間',more:true},{k:'meal',l:'這是用餐',type:'cb',more:true},{k:'closed',l:'公休日',type:'wk',more:true},{k:'photos',l:'照片',type:'photos',more:true}],
+  onSave:v=>{if(!v.title){toast('請填名稱');return false}const np=clone(get('plan')),to=+v.day;const n=Object.assign({},it,v);delete n.day;delete n._day;fixFid(n,v);
     if(id){const d=np.days[from],k=d.items.findIndex(x=>x.id===id);if(to===from){d.items[k]=n;sortItems(d)}else{d.items.splice(k,1);np.days[to].items.push(n);sortItems(np.days[to])}}else{np.days[to].items.push(n);sortItems(np.days[to])}
     commit('plan',np,id?(to===from?`${slot(from).md} 修改「${v.title}」`:`「${v.title}」從 ${slot(from).md} 移到 ${slot(to).md}`):`${slot(to).md} 新增「${v.title}」`);
     if(id&&to===from&&oldT&&v.t&&oldT!==v.t){const dl=toMin(v.t)-toMin(oldT);setTimeout(()=>askShift(from,id,oldT,dl,v.title),30)}
-    else if(id&&to!==from&&topPg()&&topPg().k==='item'){STK.plan.pop();renderPlan(false);toastUndo(`已移到 ${slot(to).md}`)}
+    else if(id&&to!==from&&topPg()&&topPg().k==='item'){STK.plan.pop();renderPlan(false);toastUndo(`已移到 ${slot(to).md}${cw(n,to)}`)}
     else if(!id&&to!==cur)toast(`已加到 ${slot(to).md}`)},
   onDelete:id?()=>{delItem(id)}:null})}
 
@@ -1547,7 +1551,7 @@ function todayBefore(){const ms=Math.max(0,startAt()-Date.now()),d=Math.floor(ms
   h+=`<div class="hero c"><svg class="hic" viewBox="0 0 40 40" ${SA}>${P[App.meta.icon]||(App.meta.hero==='trout'?P.fish:P.suitcase)}</svg><div class="k">距離出發</div><div class="tmx">${d} 天</div><div class="small muted">${slotLabel(0)} 出發・${App.meta.days} 天${App.meta.sub?'・'+esc(App.meta.sub):''}</div></div>`;
   h+=`<div class="cap">${R.length?'還沒完成的準備':'準備清單'}</div><div class="grp">${R.slice(0,3).join('')}${rowH({nm:'看全部準備清單',sb:`${esc(t0?t0.name:'待辦')} ${s0.done}/${s0.all}・預約 ${st.book.done}/${st.book.all}`,act:'prepgo'})}</div>`;
   if(cw)h+=`<div class="cap">天氣</div><div class="grp">${rowH({left:`<span class="wxi">${wxIcon(cw.code)}</span>`,nm:`整趟最低 ${deg(cw.min)}`,sb:esc(advice(cw)),act:'wxall'})}</div>`;
-  else h+=`<div class="cap">天氣</div><div class="grp">${rowH({nm:'每天的天氣',sb:'天氣讀取中或還沒設定地點',act:'wxall'})}</div>`;
+  else h+=`<div class="cap">天氣</div><div class="grp">${rowH({nm:'每天的天氣',act:'wxall'})}</div>`;
   if(pend.length)h+=`<div class="cap">待確認 ${pend.length} 項</div><div class="grp">${pend.slice(0,2).map(pendRow).join('')}${rowH({nm:'看全部待確認',act:'tpage',attrs:' data-k="pending"'})}</div>`;
   if(un.length)h+=`<div class="cap">旅伴最近改的</div><div class="grp">${un.slice(0,2).map(e=>rowH({nm:esc(e.text),sb:`${esc(e.who||'')}・${new Date(e.at).toLocaleString('zh-TW',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false})}`,act:'tpage',attrs:' data-k="log"'})).join('')}</div>`;
   h+=`<div class="cap">每天的行程</div><div class="grp">${Array.from({length:App.meta.days},(_,i)=>{const c=day(i),x=slot(i),w=wxFor(i);return rowH({left:`<span class="tm" style="font-size:13px;line-height:1.2">${x.md}<br><span class="muted">${WD[x.w]}</span></span>`,nm:esc(c.theme||''),sb:esc(c.area||''),act:'godate',attrs:` data-i="${i}"`,right:`${w&&w.src!=null?`<span class="wxi">${wxIcon(w.code)}</span>`:''}<span class="chev">›</span>`})}).join('')}</div>`;
@@ -1560,7 +1564,7 @@ function todayDuring(ti){const c=day(ti),s=slot(ti),arr=get('arrive').m,n=localN
   if(ti<App.meta.days-1&&+localNow().toISOString().slice(11,13)>=20){const c2=day(ti+1),f=c2.items.find(x=>x.t);h+=`<div class="grp">${rowH({nm:'明天：'+esc(c2.theme||''),sb:f?`第一個行程 ${esc(f.t)} ${esc(f.title)}`:'',act:'godate',attrs:` data-i="${ti+1}"`})}</div>`}
   h+=`<div class="subt"><span>第 ${ti+1} 天・${slotLabel(ti)}${c.area?'・'+esc(c.area):''}</span>${wxLink(ti,cu?`${deg(cu.temperature_2m)}・體感 ${deg(cu.apparent_temperature)}`:null)}</div>`;
   if(nx){const ws=warns(nx,s.w);h+=`<div class="hero"><div class="k">下一站</div><div class="tmx">${esc(nx.t||'')}</div><div class="ttl" data-act="titem" data-i="${ti}" data-id="${nx.id}">${esc(nx.title)}${nx.must?' <span class="mustp">必去</span>':''}</div><div class="small muted">${esc([goTxt(nx),firstLine(nx.note)].filter(Boolean).join('・'))}</div>${ws.map(x=>`<div class="warnx">${ic('warn','s')} ${esc(x)}</div>`).join('')}
-    <div class="bb2">${nx.kr?`<a class="bY" href="${esc(itLink(nx))}" target="_blank" rel="noopener">${ic('nav','s')} 導航</a>`:''}<button class="bG" data-act="arrive" data-id="${nx.id}">✓ 已到</button></div></div>`}
+    <div class="bb2">${nx.kr?`<a class="bY" href="${esc(itLink(nx))}" target="_blank" rel="noopener">${ic('nav','s')} 導航</a>`:''}<button class="bG" data-act="arrive" data-id="${nx.id}">到了</button></div></div>`}
   else h+=`<div class="hero c"><div class="ttl">今天的行程都完成了 🎉</div></div>`;
   const nxi=nx?c.items.indexOf(nx):c.items.length,rest=c.items.slice(nxi+1),left=rest.filter(it=>!arr[it.id]).length+(nx?1:0);
   if(c.items.length)h+=`<div class="cap">${rest.length?`接下來（今天還有 ${left} 站）`:'今天的行程'}</div><div class="grp">${rest.slice(0,4).map(it=>{const dn=arr[it.id];return rowH({cls:dn?'done':'',left:`<span class="tm">${esc(it.t||'')}</span>`,nm:esc(it.title),act:'titem',attrs:` data-i="${ti}"`,id:it.id,right:dn?'<span class="okc">✓</span>':(it.must?'<span class="mustp">必去</span>':'<span class="chev">›</span>')})}).join('')}${rowH({nm:'看完整行程',act:'godate',attrs:` data-i="${ti}"`,cls:'center',right:''})}</div>`;
@@ -1585,7 +1589,7 @@ function renderTools(){const el=$('#v-tools');if(!el||!App.meta)return;const pg=
   el.innerHTML=`<div class="subt"><span>${esc(syncLine())}</span></div>
   <div class="grp">${rowH({left:ricon('speak','var(--mizu-l)'),nm:'救急卡',val:get('ko').items.length+' 張',act:'tpage',attrs:' data-k="ko"'})}${rowH({left:ricon('hotel','var(--green-l)'),nm:'住宿卡',val:stays().length+' 間',act:'tpage',attrs:' data-k="stay"'})}${rowH({left:ricon('plane','var(--coral-l)'),nm:'航班',val:(I.flights||[]).length+' 段',act:'tpage',attrs:' data-k="flight"'})}</div>
   <div class="grp">${rowH({left:ricon('check','var(--green-l)'),nm:'準備清單',val:`${s0.done}/${s0.all}`,act:'prepgo'})}${rowH({left:ricon('bulb','var(--yellow-l)'),nm:'待確認',val:pend+' 項',act:'tpage',attrs:' data-k="pending"'})}${rowH({left:ricon('note'),nm:'須知・連結',act:'tpage',attrs:' data-k="tips"'})}</div>
-  <div class="grp">${isRO()?'':rowH({left:ricon('pencil'),nm:'旅程設定・成員',act:'tripedit'})}${rowH({left:ricon('clock'),nm:'修改紀錄',right:`${un?`<span class="redtxt">${un} 筆新的</span>`:''}<span class="chev">›</span>`,act:'tpage',attrs:' data-k="log"'})}${isRO()?'':rowH({left:ricon('star','var(--yellow-l)'),nm:'用 AI 更新行程',sb:'把會議紀錄交給 AI',act:'tpage',attrs:' data-k="ai"'})}${rowH({left:ricon('out'),nm:'匯出・用備份檔更新',act:'tpage',attrs:' data-k="data"'})}${rowH({left:ricon('sound'),nm:'語音',act:'voicesheet'})}</div>
+  <div class="grp">${isRO()?'':rowH({left:ricon('pencil'),nm:'旅程設定・成員',act:'tripedit'})}${rowH({left:ricon('clock'),nm:'修改紀錄',right:`${un?`<span class="redtxt">${un} 筆新的</span>`:''}<span class="chev">›</span>`,act:'tpage',attrs:' data-k="log"'})}${isRO()?'':rowH({left:ricon('star','var(--yellow-l)'),nm:'用 AI 更新行程',act:'tpage',attrs:' data-k="ai"'})}${rowH({left:ricon('out'),nm:'匯出・用備份檔更新',act:'tpage',attrs:' data-k="data"'})}${rowH({left:ricon('sound'),nm:'語音',act:'voicesheet'})}</div>
   ${App.mode==='demo'?`<div class="fg"><label class="f">我是誰（修改紀錄會顯示）<select id="whoSel"><option value="">未選</option>${people().map(p=>`<option ${lsGet('who')===p?'selected':''}>${esc(p)}</option>`).join('')}</select></label></div>`:''}
   <div class="grp"><label class="row"><div class="mn"><div class="nm">減少動態效果</div></div><input type="checkbox" id="calm" ${calm()?'checked':''} style="width:22px;height:22px;accent-color:var(--green)"></label></div>
   <div class="grp">${rowH({nm:'回旅程列表',act:'trips'})}${App.mode==='fb'?rowH({nm:'登出',sb:esc(App.user.email),act:'logout'}):''}</div>
@@ -1599,7 +1603,7 @@ function toolPage(k){const I=get('info');
   if(k==='log'){const nw=new Set(unreadLog().map(e=>e.id));setTimeout(()=>{lsSet(seenKey(),Date.now());renderNav()},800);return `${nw.size?'':''}${LOG.length?`<ul class="log">${LOG.slice(0,40).map(e=>`<li${nw.has(e.id)?' class="new"':''}><div class="t">${nw.has(e.id)?'<span class="newtag">新</span>':''}${esc(e.text)}<div class="small muted">${e.who?esc(e.who)+'・':''}${new Date(e.at).toLocaleString('zh-TW',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false})}</div></div>${e.prev!==undefined&&!isRO()?`<button class="btn s" data-act="restore" data-id="${e.id}">復原</button>`:''}</li>`).join('')}</ul>`:'<div class="empty">還沒有修改紀錄</div>'}`}
   if(k==='pending'){const L=pendingList();if(!L.length)return '<div class="empty">沒有待確認的項目 👍</div>';const G={};L.forEach(x=>(G[x.g]=G[x.g]||[]).push(x));return ``+Object.entries(G).map(([g,a])=>`<div class="cap">${g} ${a.length}</div><div class="grp">${a.map(pendRow).join('')}</div>`).join('')}
   if(k==='ai')return aiPage();
-  if(k==='data')return `<div class="grp">${rowH({left:ricon('out'),nm:'匯出備份檔',sb:'下載這個旅程的全部資料（含照片）',act:'exportbk'})}${App.mode!=='fb'||canManage()?rowH({left:ricon('swap','var(--yellow-l)'),nm:'用備份檔更新這個旅程',sb:'用檔案內容取代目前內容，成員和權限不變',act:'overwrite'}):''}${rowH({left:ricon('plus'),nm:'匯入成新的旅程',act:'importbk'})}</div>`;
+  if(k==='data')return `<div class="grp">${rowH({left:ricon('out'),nm:'匯出備份檔',act:'exportbk'})}${App.mode!=='fb'||canManage()?rowH({left:ricon('swap','var(--yellow-l)'),nm:'用備份檔更新這個旅程',act:'overwrite'}):''}${rowH({left:ricon('plus'),nm:'匯入成新的旅程',act:'importbk'})}</div>`;
   return ''}
 const TPT={ko:['救急卡',{t:'＋',act:'koedit',plus:1}],stay:['住宿卡',{t:'＋',act:'stayedit',plus:1}],flight:['航班',{t:'＋',act:'flightedit',plus:1}],tips:['須知・連結',{t:'＋',act:'tipedit',plus:1}],log:['修改紀錄'],pending:['待確認'],ai:['用 AI 更新'],data:['匯出・更新']};
 
@@ -1624,7 +1628,7 @@ function foodRowH(f,w){const R=f.recs||[],r0=R.find(r=>r.star)||R[0],pl=plannedO
   const sb=pl.length?`✓ ${pl[0][2]?'備案':'已排'} ${slot(pl[0][0]).md} ${pl[0][1].t||''}`:[r0?(r0.star?'★ ':'')+r0.n:firstLine(f.note),f.closed&&f.closed.length?`週${f.closed.map(d=>WD[d]).join('')}休`:''].filter(Boolean).join('・');
   return `<div class="row${ate?' done':''}" data-act="food" data-id="${f.id}">${f.photos&&f.photos[0]?imgTag(f.photos[0],f.name,'class="thumb"'):`<span class="thumb ph0">${ic('bowl','s')}</span>`}<div class="mn"><div class="nm">${esc(f.name)}</div><div class="sb">${esc(sb)}</div></div>${off?'<span class="tagx" style="background:var(--coral-l);color:var(--red)">今天休</span>':''}${ate?'<span class="tagx">吃過</span>':''}${isRO()?'':`<button class="addc" data-act="sched" data-k="food" data-id="${f.id}" aria-label="排進行程">＋</button>`}</div>`}
 function shopRowH(p){return `<div class="row"><input class="ck" type="checkbox" data-shop="${p.id}" ${p.done?'checked':''} aria-label="買到了">${p.photos&&p.photos[0]?imgTag(p.photos[0],p.name,`class="thumb" data-gal="shop:${p.id}" data-k="0"`):''}<div class="mn" data-act="shopedit" data-id="${p.id}"><div class="nm${p.done?' x':''}">${esc(p.name)}</div><div class="sb">${esc([p.who,p.price?`${sym()}${num(p.price).toLocaleString()} ≈ ${twd(num(p.price))}`:''].filter(Boolean).join('・'))}</div></div>${p.link?`<a class="lnk golink" href="${esc(p.link)}" target="_blank" rel="noopener" aria-label="參考連結">${ic('link')}</a>`:''}</div>`}
-function poolRowH(p){return `<div class="row" data-act="pooledit" data-id="${p.id}">${p.photos&&p.photos[0]?imgTag(p.photos[0],p.title,'class="thumb"'):`<span class="thumb ph0">${ic('pin','s')}</span>`}<div class="mn"><div class="nm">${esc(p.title)}</div>${p.note?`<div class="sb">${esc(firstLine(p.note))}</div>`:''}</div>${isRO()?'':`<button class="addc" data-act="sched" data-k="pool" data-id="${p.id}" aria-label="排進行程">＋</button>`}</div>`}
+function poolRowH(p){const pl=plannedPool(p.id),dn=pl.some(([,it])=>get('arrive').m[it.id]);return `<div class="row${dn?' done':''}" data-act="pooledit" data-id="${p.id}">${p.photos&&p.photos[0]?imgTag(p.photos[0],p.title,'class="thumb"'):`<span class="thumb ph0">${ic('pin','s')}</span>`}<div class="mn"><div class="nm">${esc(p.title)}</div>${pl.length||p.note?`<div class="sb">${esc(pl.length?`✓ ${pl[0][2]?'備案':'已排'} ${slot(pl[0][0]).md} ${pl[0][1].t||''}`:firstLine(p.note))}</div>`:''}</div>${dn?'<span class="tagx">去過</span>':''}${isRO()?'':`<button class="addc" data-act="sched" data-k="pool" data-id="${p.id}" aria-label="排進行程">＋</button>`}</div>`}
 function renderEat(){const el=$('#v-eat');if(!el||!App.meta)return;const pg=STK.eat[STK.eat.length-1];
   if(pg&&pg.k==='food'){const h=foodPage(pg.id);if(h!=null){el.innerHTML=h;hydratePics(el);renderTop();return}STK.eat.pop()}
   if(!$('#srch')){el.innerHTML=`<div id="eathead"></div><label class="srch">${ic('search','s')}<input id="srch" type="search" placeholder="搜尋店名、品項、地點" autocomplete="off" enterkeyhint="search"></label><div id="eatbody" style="display:grid;gap:12px"></div>`;$('#srch').value=srchQ}
@@ -1636,10 +1640,10 @@ function renderEatBody(){const box=$('#eatbody');if(!box)return;const hd=$('#eat
     h=(FF.length?`<div class="cap">美食 ${FF.length}</div><div class="grp">${FF.map(f=>foodRowH(f,w)).join('')}</div>`:'')+(S.length?`<div class="cap">想買 ${S.length}</div><div class="grp">${S.map(shopRowH).join('')}</div>`:'')+(O.length?`<div class="cap">景點 ${O.length}</div><div class="grp">${O.map(poolRowH).join('')}</div>`:'')||'<div class="empty">找不到符合的項目</div>'}
   else if(eatTab==='food'){const valid=new Set(F.cats.map(c=>c.id));const a=foodCat??'all';
     const list=F.items.filter(f=>(a==='all'||(a==='none'?!valid.has(f.cat):f.cat===a))&&(foodType==='all'||(foodType==='none'?!f.type:(f.type==='drink'?'cafe':f.type)===foodType)));
-    const an=a==='all'?'全部地區':a==='none'?'未分類':((F.cats.find(c=>c.id===a)||{}).name||'全部地區'),tn=foodType==='all'?'全部類型':foodType==='none'?'未分類':((FTYPES.find(x=>x[0]===foodType)||[])[1]||'全部類型');
+    const an=a==='all'?'全部地區':a==='none'?'未分類':((F.cats.find(c=>c.id===a)||{}).name||'全部地區'),tn=foodType==='all'?'全部類型':foodType==='none'?'未分類':((ftypes().find(x=>x[0]===foodType)||[])[1]||'全部類型');
     h=`<div class="filtbar"><button class="lnk" data-act="fcatpick">${esc(an)} ▾</button><button class="lnk" data-act="ftypepick">${esc(tn)} ▾</button></div><div class="grp">${list.map(f=>foodRowH(f,w)).join('')||'<div class="row empty1">沒有符合的店家</div>'}</div>`}
   else if(eatTab==='shop'){h=shopView()}
-  else{const it=get('pool').items;h=`<div class="grp">${it.map(poolRowH).join('')||'<div class="row empty1">收藏是空的，按右上角「＋」</div>'}</div>`}
+  else{const it=get('pool').items;h=`<div class="grp">${it.map(poolRowH).join('')||'<div class="row empty1">還沒有景點</div>'}</div>`}
   box.innerHTML=h;hydratePics(box)}
 function foodPage(id){const f=get('food').items.find(x=>x.id===id);if(!f)return null;const R=f.recs||[],pl=plannedOf(f.id),ate=hasAte(f);
   return `${f.photos&&f.photos[0]?imgTag(f.photos[0],f.name,`class="fhero" data-gal="food:${f.id}" data-k="0"`):''}<div class="phead"><div class="big">${esc(f.name)}</div>${f.kr?`<div class="subt"><span>${esc(f.kr)}</span><button class="lnk" data-copy="${esc(f.kr)}">複製</button></div>`:''}${f.closed&&f.closed.length?`<div class="subt"><span>週${f.closed.map(d=>WD[d]).join('')}公休</span></div>`:''}</div>
@@ -1658,7 +1662,7 @@ function schedSheet(kind,id){const o=kind==='food'?get('food').items.find(x=>x.i
    <div class="small muted">什麼時候？</div><div class="chips wrap">${SL.map(([n,t])=>`<button class="chip col" data-sl="${t}" data-n="${n}">${n}<small>${t}</small></button>`).join('')}<button class="chip col" data-sl="" data-n="">自己選<small>時間</small></button></div><div class="small" id="swarn" style="color:var(--red)">${warnTxt()}</div>`,sh=>{
     sh.querySelectorAll('[data-di]').forEach(b=>b.onclick=()=>{di=+b.dataset.di;sh.querySelectorAll('[data-di]').forEach(x=>x.classList.toggle('on',x===b));sh.querySelector('#swarn').textContent=warnTxt()});
     centerIn(sh.querySelector('#sdays'),sh.querySelector('#sdays .on'));
-    sh.querySelectorAll('[data-sl]').forEach(b=>b.onclick=()=>{const pre=kind==='food'?{title:o.name,kr:o.kr||'',meal:true,foodId:o.id,note:(o.recs||[]).length?'推薦：'+o.recs.map(r=>(r.star?'★':'')+r.n).join('、'):''}:{title:o.title,kr:o.kr||'',note:o.note||''};
+    sh.querySelectorAll('[data-sl]').forEach(b=>b.onclick=()=>{const pre=kind==='food'?{title:o.name,kr:o.kr||'',meal:true,foodId:o.id,note:(o.recs||[]).length?'推薦：'+o.recs.map(r=>(r.star?'★':'')+r.n).join('、'):''}:{title:o.title,kr:o.kr||'',note:o.note||'',poolId:o.id};
       closeSheet();if(!b.dataset.sl){editItem(null,Object.assign(pre,{_day:di}));return}
       const p=clone(get('plan')),it=Object.assign({id:uid(),go:'walk',must:false},pre,{t:b.dataset.sl});p.days[di].items.push(it);sortItems(p.days[di]);commit('plan',p,`${slot(di).md} ${b.dataset.n} 排進「${name}」`);toastUndo(`已排進 ${slot(di).md} ${b.dataset.n} ${b.dataset.sl}`)})})}
 function pickSheet(title,opts,curv,onPick,extra){openSheet(`<div class="shd"><button class="lk" data-act="close">取消</button><h3>${esc(title)}</h3><span></span></div><div class="fg" style="padding:0">${opts.map(([v,n])=>`<div class="row" data-pk="${esc(v)}"><div class="mn"><div class="nm">${esc(n)}</div></div>${String(v)===String(curv)?'<span style="color:var(--blue)">✓</span>':''}</div>`).join('')}</div>${extra||''}`,sh=>sh.querySelectorAll('[data-pk]').forEach(r=>r.onclick=()=>{closeSheet();onPick(r.dataset.pk)}))}
@@ -1695,10 +1699,10 @@ function pickOverwrite(){if(App.mode==='fb'&&!canManage()){toast('只有建立�
   i.onchange=async()=>{const f=i.files[0];if(!f)return;let bk;try{bk=JSON.parse(await f.text())}catch(e){toast('這個檔案讀不出來');return}if(!bk||bk.app!=='trip-notebook'||!bk.docs){toast('這不是旅行手帳的資料檔');return}
     const np=Object.keys(bk.photos||{}).length,keys=DOC_KEYS.filter(k=>bk.docs[k]);
     openSheet(`<div class="shd"><button class="lk" data-act="close">取消</button><h3>用備份檔更新</h3><span></span></div><div class="grp">${rowH({nm:esc(f.name),sb:`「${esc((bk.meta||{}).name||'')}」・${keys.length} 類資料・照片 ${np} 張`,wrap:1})}</div>
-     <p>會用檔案內容<b>取代</b>「${esc(App.meta.name)}」的行程、美食、清單等內容。成員和權限不變。</p><p class="small muted">目前的內容會被蓋掉。不放心的話，先到「匯出備份檔」存一份。行程可以在修改紀錄復原。</p>
+     <p>會用檔案內容<b>取代</b>「${esc(App.meta.name)}」的行程、美食、清單等內容。成員和權限不變。</p>
      <button class="bY" id="owgo" style="border:0;border-radius:14px;padding:13px;font-size:16px;cursor:pointer">確定更新</button>`,sh=>sh.querySelector('#owgo').onclick=async()=>{closeSheet();await applyOverwrite(bk)})};i.click()}
 async function applyOverwrite(bk){if(roBlock())return;const prevPlan=clone(get('plan'));toast('更新中…');
-  DOC_KEYS.forEach(k=>{if(bk.docs[k])writeDoc(k,clone(bk.docs[k]))});
+  DOC_KEYS.forEach(k=>{if(!bk.docs[k]||['checks','arrive','ootd','fx'].includes(k))return;const d=clone(bk.docs[k]);if(k==='shop'){const o=get('shop').items||[];(d.items||[]).forEach(x=>{const y=o.find(z=>z.id===x.id);if(y&&y.done)x.done=true})}if(k==='food'){const o=get('food').items||[];(d.items||[]).forEach(x=>{const y=o.find(z=>z.id===x.id);if(!y)return;if(y.ate)x.ate=y.ate;(x.recs||[]).forEach(r=>{const q=(y.recs||[]).find(z=>z.id===r.id);if(q&&q.done)r.done=true})})}writeDoc(k,d)});
   if(bk.meta){const keep=['members','viewers','owner','createdAt','name'];const nm=Object.assign({},App.meta);Object.entries(bk.meta).forEach(([k,v])=>{if(!keep.includes(k))nm[k]=v});saveMeta(nm,'用備份檔更新旅程設定')}
   addLog('plan',prevPlan,'用備份檔更新整個旅程');
   const ps=Object.entries(bk.photos||{});let n=0;for(const [pid,data] of ps){n++;if(n%5===1)toast(`上傳照片 ${n}/${ps.length}`);try{if(App.mode==='fb')await track(fb.db.collection('trips').doc(App.tripId).collection('photos').doc(pid).set({data,at:Date.now()}));else{const b=await (await fetch(data)).blob();await idb.put(pid,b)}PHOTO[pid]=data}catch(e){}}
@@ -1731,8 +1735,8 @@ ${days}
 會議紀錄／修改需求（貼在下面）：
 `}
 function aiPage(){return `
-  <div class="cap">第 1 步</div><div class="grp">${rowH({left:'<span class="addc" style="width:28px;height:28px;font-size:15px">1</span>',nm:'複製給 AI',sb:'包含目前行程和給 AI 的說明',act:'aicopy',right:'<span class="lnk">複製</span>'})}</div>
-  <div class="cap">第 2 步</div><div class="grp">${rowH({left:'<span class="addc" style="width:28px;height:28px;font-size:15px;background:var(--fill)">2</span>',nm:'打開任何 AI App 貼上',sb:'',wrap:1})}<div class="note" style="padding-top:0;color:var(--ink-2);font-size:13px">ChatGPT、Gemini、Claude 免費版都可以。長按輸入框貼上，接著貼你的會議紀錄（或直接打字，例如「2/26 雪上摩托車拿掉」），送出。</div>${''}</div>
+  <div class="cap">第 1 步</div><div class="grp">${rowH({left:'<span class="addc" style="width:28px;height:28px;font-size:15px">1</span>',nm:'複製給 AI',act:'aicopy',right:'<span class="lnk">複製</span>'})}</div>
+  <div class="cap">第 2 步</div><div class="grp">${rowH({left:'<span class="addc" style="width:28px;height:28px;font-size:15px;background:var(--fill)">2</span>',nm:'打開任何 AI App 貼上',sb:'',wrap:1})}${''}</div>
   <div class="cap">第 3 步</div><div class="grp"><div class="row" style="display:grid;gap:8px;cursor:default"><div class="nm wrap">把 AI 回的整段文字複製，貼在這裡</div><textarea id="aiin" class="aibox" placeholder="TRIP-UPDATE&#10;{&quot;changes&quot;:[ … ]}"></textarea><button class="bY" data-act="aiparse" style="border:0;border-radius:12px;padding:11px;font-size:15.5px;cursor:pointer">看 AI 要改什麼</button></div></div>
   <div id="aiout"></div>`}
 function dayByMd(s){s=String(s||'').trim().replace(/^0/,'').replace(/\/0/,'/');for(let i=0;i<App.meta.days;i++)if(slot(i).md===s)return i;return -1}
@@ -1785,7 +1789,7 @@ function photoAll(i){let tot=0;const ds=Array.from({length:App.meta.days},(_,j)=
   return `<div class="phead"><div class="big">全部照片</div></div>${dayStrip(i)}${planSeg()}${ds}`}
 
 /* ===== v38：想買用店名篩選 ===== */
-const CONVS=['CU','GS25','7-Eleven','7-11','全家','LAWSON','emart24'],ANYC='超商（各家都有）',SHU='還沒決定在哪買';
+const CONVS=['CU','GS25','7-Eleven','7-11','全家','FamilyMart','LAWSON','emart24','Seicomart','セイコーマート'],ANYC='超商（各家都有）',SHU='還沒決定在哪買';
 const wRaw=w=>String(w||'').split(/[／\/、,，]/).map(x=>x.trim()).filter(x=>x&&!/待查|還沒查/.test(x)).map(x=>x===ANYC?x:(x.replace(/（[^）]*）$/,'').trim()||x));
 let WSING=[];const wParts=w=>wRaw(w).map(x=>WSING.find(k=>k===x||k.startsWith(x+' ')||x.startsWith(k+' '))||x);
 function shopView(){const it=get('shop').items,d=it.filter(x=>x.done).length;WSING=[...new Set(it.map(p=>wRaw(p.where)).filter(r=>r.length===1).map(r=>r[0]))];if(!it.length)return '<div class="empty">還沒有想買的東西，按右上角「＋」</div>';
@@ -1809,7 +1813,7 @@ function foodNew(){const F=get('food');const a=foodCat??'all',t=foodType;const i
   form({title:'美食',data:it,fields:[
     {k:'name',l:'店名',sug:F.items.map(f=>f.name),onSug:(sh,ex)=>{const f=ex&&get('food').items.find(x=>x.name===ex);const c=sh.querySelector('#ff_cat'),y=sh.querySelector('#ff_type');if(f){if(f.cat)c.value=f.cat;if(f.type)y.value=f.type}sh.querySelector('#ff_ok').textContent=f?'加進去':'儲存'}},
     {k:'cat',l:'地區',type:'select',opts:[['','未分類'],...F.cats.map(c=>[c.id,c.name])]},
-    {k:'type',l:'類型',type:'select',opts:[['','未分類'],...FTYPES]},
+    {k:'type',l:'類型',type:'select',opts:[['','未分類'],...ftypes()]},
     {k:'recsT',l:'推薦（一行一樣）',type:'ta',ph:'例如：\n焦糖拿鐵\n草莓蛋糕'},
     {k:'kr',l:'當地店名（導航、複製用）',more:true},{k:'note',l:'注意事項',type:'ta',more:true},{k:'photos',l:'照片',type:'photos',more:true}],
    onSave:v=>{const nm=String(v.name||'').trim();if(!nm){toast('請填店名');return false}const nd=clone(get('food'));const recs=linesOf(v.recsT);
@@ -1820,7 +1824,7 @@ function foodNew(){const F=get('food');const a=foodCat??'all',t=foodType;const i
 {const o=editFood;editFood=(id,cat,q)=>id?o(id,cat,q):foodNew()}
 function poolNew(){const P=get('pool'),F=get('food');const a=poolCat;
   form({title:'景點',data:{cat:a!=='all'&&a!=='none'?a:''},fields:[
-    {k:'title',l:'地點（一行一個）',type:'ta',ph:'例如：\n北村韓屋村\n景福宮'},
+    {k:'title',l:'地點（一行一個）',type:'ta',ph:EX('pool')},
     {k:'cat',l:'地區',type:'select',opts:[['','未分類'],...F.cats.map(c=>[c.id,c.name])]},
     {k:'note',l:'備註（只有一個時）',type:'ta',more:true},{k:'link',l:'參考連結（只有一個時）',more:true},{k:'photos',l:'照片（只有一個時）',type:'photos',more:true}],
    onSave:v=>{const L=linesOf(v.title);if(!L.length){toast('請填地點');return false}const nd=clone(get('pool'));const one=L.length===1;let skip=0;
@@ -1832,7 +1836,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act="pcatp
 function srchHit(tokens,main,rest){const m=nzS(main.filter(Boolean).join(' ')),r=nzS(rest.filter(Boolean).join(' '));let tier=0;for(const t of tokens){if(m.includes(t))continue;if(r.includes(t)){tier=1;continue}return -1}return tier}
 function renderEatBody(){const box=$('#eatbody');if(!box)return;const hd=$('#eathead');const F=get('food');const tokens=srchQ.normalize('NFKC').toLowerCase().split(/\s+/).filter(Boolean);
   if(hd)hd.innerHTML=`<div class="seg">${[['food','美食',F.items.length],['shop','想買',get('shop').items.length],['pool','景點',get('pool').items.length]].map(([k,n,c])=>`<button class="${eatTab===k?'on':''}" data-act="eattab" data-k="${k}">${n} ${c}</button>`).join('')}</div>`;
-  let h='';const w=phase()==='during'?slot(Math.max(0,todayIdx())).w:null;const cn=id=>(F.cats.find(c=>c.id===id)||{}).name||'',tn=t=>(FTYPES.find(x=>x[0]===(t==='drink'?'cafe':t))||[])[1]||'';
+  let h='';const w=phase()==='during'?slot(Math.max(0,todayIdx())).w:null;const cn=id=>(F.cats.find(c=>c.id===id)||{}).name||'',tn=t=>(ftypes().find(x=>x[0]===(t==='drink'?'cafe':t))||[])[1]||'';
   if(tokens.length){const rank=(arr,fn)=>arr.map(x=>[x,fn(x)]).filter(([,s])=>s>=0).sort((a,b)=>a[1]-b[1]).map(([x])=>x);
     const FF=rank(F.items,f=>srchHit(tokens,[f.name,f.kr,cn(f.cat),tn(f.type),f.all],[f.note,...(f.recs||[]).map(r=>r.n+' '+(r.note||''))]));
     const S=rank(get('shop').items,p=>srchHit(tokens,[p.name,p.where],[p.note,p.who]));
@@ -1844,7 +1848,7 @@ function renderEatBody(){const box=$('#eatbody');if(!box)return;const hd=$('#eat
     h=`<div class="filtbar"><button class="lnk" data-act="fcatpick">${esc(an)} ▾</button><button class="lnk" data-act="ftypepick">${esc(tnm)} ▾</button></div><div class="grp">${list.map(f=>foodRowH(f,w)).join('')||'<div class="row empty1">沒有符合的店家</div>'}</div>`}
   else if(eatTab==='shop'){h=shopView()}
   else{const valid=new Set(F.cats.map(c=>c.id));const a=poolCat;const it=get('pool').items.filter(p=>a==='all'||(a==='none'?!valid.has(p.cat):p.cat===a));
-    h=`<div class="filtbar"><button class="lnk" data-act="pcatpick">${esc(a==='all'?'全部地區':a==='none'?'未分類':(cn(a)||'全部地區'))} ▾</button></div><div class="grp">${it.map(poolRowH).join('')||'<div class="row empty1">收藏是空的，按右上角「＋」</div>'}</div>`}
+    h=`<div class="filtbar"><button class="lnk" data-act="pcatpick">${esc(a==='all'?'全部地區':a==='none'?'未分類':(cn(a)||'全部地區'))} ▾</button></div><div class="grp">${it.map(poolRowH).join('')||'<div class="row empty1">還沒有景點</div>'}</div>`}
   box.innerHTML=h;hydratePics(box)}
 
 /* ===== v41：想買改成下拉，跟美食、景點一樣 ===== */
@@ -1858,6 +1862,29 @@ function recEdit(fid,rid){const f=get('food').items.find(x=>x.id===fid);if(!f)re
    onSave:v=>{if(!v.n){toast('請填品名');return false}const nd=clone(get('food')),ff=nd.items.find(x=>x.id===fid);ff.recs=ff.recs||[];const i=ff.recs.findIndex(x=>x.id===r.id);const n=Object.assign({},r,v);if(i>=0)ff.recs[i]=n;else ff.recs.push(n);commit('food',nd,`${ff.name}：${rid?'修改':'加'}推薦「${v.n}」`)},
    onDelete:rid?()=>{const nd=clone(get('food')),ff=nd.items.find(x=>x.id===fid);ff.recs=ff.recs.filter(x=>x.id!==rid);commit('food',nd,`${ff.name}：刪除推薦「${r.n}」`)}:null})}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-recedit]');if(!b||e.target.closest('[data-recbig],img,[data-gal],input'))return;if(isRO())return;e.preventDefault();e.stopPropagation();const[fid,rid]=b.dataset.recedit.split(':');recEdit(fid,rid||null)},true);
+/* ===== v47：自動連結、手動連結店家、備案逐筆編輯、類型可自訂 ===== */
+const EXT={cat:{KR:'例如：弘大・延南',JP:'例如：函館',_:'例如：市中心'},pool:{KR:'例如：\n北村韓屋村\n景福宮',JP:'例如：\n小樽運河\n函館山',_:'例如：\n博物館'},shop:{KR:'例如：\n香蕉牛奶\n辛拉麵',JP:'例如：\n薯條三兄弟\n白色戀人',_:'例如：\n伴手禮'},tel:{KR:'例如 +82 2-1234-5678',JP:'例如 +81 11-123-4567',_:''}};
+const EX=k=>{const t=EXT[k];const c=(App.meta||{}).country;return c in t?t[c]:t._};
+function linkFood(it){if(it&&!it.foodId&&it.kr){const f=foodByKr(it.kr);if(f)it.foodId=f.id}return it}
+function linkPool(it){if(it&&!it.poolId&&!(it.foodId&&it.foodId!=='-')&&it.kr){const k=nzS(it.kr),c=get('pool').items.filter(p=>p.kr&&nzS(p.kr)===k);if(c.length===1)it.poolId=c[0].id}return it}
+function guessFid(it){if(it.foodId)return it.foodId==='-'?'':it.foodId;return linkFood(Object.assign({},it)).foodId||''}
+function fixFid(n,v){if(v.foodId)n.foodId=v.foodId;else if(linkFood(Object.assign({},n,{foodId:''})).foodId)n.foodId='-';else delete n.foodId}
+const foodOpts=()=>[['','不連結'],...get('food').items.map(f=>[f.id,f.name]).sort((a,b)=>a[1].localeCompare(b[1],'zh-Hant'))];
+function plannedPool(pid){const r=[],b=[];get('plan').days.forEach((d,i)=>{(d.items||[]).forEach(it=>{if(it.poolId===pid)r.push([i,it])});((d.planB||{}).items||[]).forEach(it=>{if(it.poolId===pid)b.push([i,it,1])})});return r.concat(b)}
+{const o=commit;commit=function(k,data,text){if(k==='plan'&&data&&data.days)data.days.forEach(d=>(d.items||[]).concat((d.planB&&d.planB.items)||[]).forEach(it=>{linkFood(it);linkPool(it)}));return o(k,data,text)}}
+function editPlanB(k){const c=day(cur),pb=c.planB||{title:'',note:'',items:[]},it=k>=0?pb.items[k]:{id:uid(),t:'',title:'',go:'walk',kr:'',note:'',must:false};if(!it)return;
+  form({title:k>=0?'編輯備案':'加備案',data:Object.assign({},it,{foodId:guessFid(it)}),fields:[{k:'title',l:'名稱'},{k:'t',l:'時間',type:'time'},{k:'note',l:'備註',type:'ta'},{k:'kr',l:'當地名稱（導航用）',more:true},{k:'foodId',l:'連結店家',type:'select',opts:foodOpts(),more:true},{k:'hours',l:'營業／開放時間',more:true},{k:'meal',l:'這是用餐',type:'cb',more:true}],
+  onSave:v=>{if(!v.title){toast('請填名稱');return false}const np=clone(get('plan')),d=np.days[cur];d.planB=d.planB||{title:'',note:'',items:[]};const n=Object.assign({},it,v);fixFid(n,v);if(k>=0)d.planB.items[k]=n;else d.planB.items.push(n);d.planB.items.sort((a,b)=>(a.t||'99').localeCompare(b.t||'99'));commit('plan',np,`${slot(cur).md} 備案${k>=0?'修改':'新增'}「${v.title}」`)},
+  onDelete:k>=0?()=>{const np=clone(get('plan'));np.days[cur].planB.items.splice(k,1);commit('plan',np,`${slot(cur).md} 備案刪除「${it.title}」`)}:null})}
+function editPBHead(){const pb=day(cur).planB||{};form({title:'備案說明',data:{title:pb.title||'',note:pb.note||''},fields:[{k:'title',l:'標題',ph:'例如：太冷・大雪'},{k:'note',l:'說明',type:'ta'}],
+  onSave:v=>{const np=clone(get('plan')),d=np.days[cur];d.planB=Object.assign(d.planB||{items:[]},{title:v.title||'',note:v.note||''});commit('plan',np,`${slot(cur).md} 修改備案說明`)}})}
+function editType(id){const T=ftypes(),c=id?{id,name:(T.find(x=>x[0]===id)||[])[1]||''}:{id:uid(),name:''};const cnt=id?get('food').items.filter(f=>f.type===id).length:0;
+  form({title:id?'編輯類型':'新增類型',note:cnt?`這個類型有 ${cnt} 家店，刪除後會移到「未分類」。`:'',data:c,fields:[{k:'name',l:'類型名稱'}],
+  onSave:v=>{if(!v.name){toast('請填名稱');return false}const nd=clone(get('food'));nd.types=ftypes().map(([i,n])=>({id:i,name:n}));const x=nd.types.find(t=>t.id===c.id);if(x)x.name=v.name;else nd.types.push({id:c.id,name:v.name});foodType=c.id;commit('food',nd,`類型：${id?'改名':'新增'}「${v.name}」`)},
+  onDelete:id?()=>{const nd=clone(get('food'));nd.types=ftypes().filter(([i])=>i!==id).map(([i,n])=>({id:i,name:n}));nd.items.forEach(f=>{if(f.type===id)f.type=''});foodType='all';commit('food',nd,`類型：刪除「${c.name}」`)}:null})}
+document.addEventListener('click',e=>{const a=e.target.closest('[data-act="pbedit"],[data-act="pbhead"],[data-act="typeadd"],[data-act="typeedit"]');if(!a||e.target.closest('[data-act="useb"]'))return;e.stopPropagation();e.preventDefault();const t=a.dataset.act;
+  if(t==='pbedit')editPlanB(+a.dataset.k);else if(t==='pbhead')editPBHead();else{closeSheet();editType(t==='typeedit'?a.dataset.id:null)}},true);
+
 boot();
 setInterval(()=>{if(App.tripId){renderTop();if(view==='today')renderToday()}},60000);
 </script>
