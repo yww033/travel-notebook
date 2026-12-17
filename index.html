@@ -609,11 +609,11 @@ function blankDocs(meta){const days=[];for(let i=0;i<meta.days;i++)days.push({id
   return {plan:{days},food:{cats:[],items:[]},lists:{tabs:[{id:'prep',name:'行前待辦',groups:[{id:uid(),name:'行前處理',items:[]}]},{id:'remind',name:'出發前提醒',groups:[{id:uid(),name:'別忘了',items:[]}]},{id:'pack',name:'行李清單',groups:[{id:uid(),name:'托運',items:[]},{id:uid(),name:'隨身',items:[]}]}]},
     tips:{items:[]},ko:{items:[]},info:{flights:[],stay:{name:'',kr:'',addr:'',station:'',naver:'',nights:'',rows:[]},links:[]},book:{items:[]},shop:{items:[]},pool:{items:[]},fx:{rate:0.0245,at:''},checks:{m:{}},arrive:{m:{}},ootd:{}}}
 const DOC_KEYS=['plan','food','lists','tips','ko','info','book','shop','pool','fx','checks','arrive','ootd'];
-const FTYPES=[['meal','正餐'],['snack','小吃'],['cafe','咖啡甜點'],['drink','飲料']];
+const FTYPES=[['meal','正餐'],['snack','小吃'],['cafe','咖啡甜點']];
 const FT_SNACK=['東大門獵奇辣炒年糕','EGG DROP 東大門店','北村手工餃子','母女麻藥飯捲','順熙家綠豆煎餅','草莓乾攤位','南大門蔬菜糖餅','麻浦餃子'];
 const FT_CAFE=['倫敦貝果博物館','Artist Bakery','萬同製菓','JO & DAWSON','Cafe Layered 延南店','Cafe Onion 聖水店','小熊麵包・dalim bread・rafte fruit','Kai 姊姊鬆餅'];
 const FT_DRINK=['MAMMOTH COFFEE','韓國星巴克','GS25 藍莓優格'];
-const guessType=n=>FT_SNACK.includes(n)?'snack':FT_CAFE.includes(n)?'cafe':FT_DRINK.includes(n)?'drink':n==='Roy Roy'?'':'meal';
+const guessType=n=>FT_SNACK.includes(n)?'snack':FT_CAFE.includes(n)?'cafe':FT_DRINK.includes(n)?'cafe':n==='Roy Roy'?'':'meal';
 const splitRecs=s=>String(s||'').replace(/^[—–-]$/,'').split(/[、，,]/).map(x=>x.trim()).filter(Boolean).map(n=>({id:uid(),n}));
 const KOG=['餐廳','交通','購物','緊急','其他'];
 const guessKoG=z=>/不舒服|救護|醫|警察|廁所|迷路|藥/.test(z)?'緊急':/載我|飯店|車|站|機場/.test(z)?'交通':/刷卡|多少錢|退稅|買|試穿/.test(z)?'購物':/位|給我|內用|外帶|辣|菜單|點餐/.test(z)?'餐廳':'其他';
@@ -907,7 +907,7 @@ function renderEatBody(){const box=$('#eatbody');if(!box)return;const _r=$('#fca
     h=(F.length?`<div class="sec-t">${ic('bowl')} 美食<span class="sub">${F.length}</span></div><div class="rows">${F.map(foodCard).join('')}</div>`:'')+(S.length?`<div class="sec-t">${ic('bag')} 想買<span class="sub">${S.length}</span></div><div class="rows">${S.map(shopRow).join('')}</div>`:'')+(O.length?`<div class="sec-t">${ic('pin')} 景點收藏<span class="sub">${O.length}</span></div><div class="rows">${O.map(poolRow).join('')}</div>`:'')||'<div class="empty">找不到符合的項目</div>'}
   else{h=`<div class="seg">${[['food','美食'],['shop','想買'],['pool','景點收藏']].map(([k,n])=>`<button class="${eatTab===k?'on':''}" data-act="eattab" data-k="${k}">${n}</button>`).join('')}</div>`;
     if(eatTab==='food'){const F=get('food'),valid=new Set(F.cats.map(c=>c.id));const orphan=F.items.some(f=>!valid.has(f.cat));const a=foodCat??'all';
-      const list=F.items.filter(f=>(a==='all'||(a==='none'?!valid.has(f.cat):f.cat===a))&&(foodType==='all'||(foodType==='none'?!f.type:f.type===foodType)));
+      const list=F.items.filter(f=>(a==='all'||(a==='none'?!valid.has(f.cat):f.cat===a))&&(foodType==='all'||(foodType==='none'?!f.type:(f.type==='drink'?'cafe':f.type)===foodType)));
       h+=`<div class="filt"><div class="frow"><span class="flab">地區</span><div class="chips" id="fcatrow">${[['all','全部'],...F.cats.map(c=>[c.id,c.name]),...(orphan?[['none','未分類']]:[])].map(([id,n])=>`<button class="chip${a===id?' on':''}" data-act="fcat" data-id="${id}">${esc(n)}${a===id&&id!=='all'&&id!=='none'?`<span class="cped" data-act="catedit" data-id="${id}" aria-label="編輯地區">${ic('pencil','s')}</span>`:''}</button>`).join('')}<button class="chip dash" data-act="catadd">${ic('plus','s')} 地區</button></div></div>
       <div class="frow"><span class="flab">類型</span><div class="seg sm">${[['all','全部'],...FTYPES,...(F.items.some(f=>!f.type)?[['none','未分類']]:[])].map(([id,n])=>`<button class="${foodType===id?'on':''}" data-act="ftype" data-id="${id}">${n}</button>`).join('')}</div></div></div>
       <div class="rows">${list.map(foodCard).join('')||'<div class="empty">沒有符合的店家</div>'}</div><button class="btn y" data-act="foodedit" data-cat="${a}">${ic('plus','s')} 新增店家</button>`}
@@ -999,7 +999,7 @@ function form({title,fields,data={},onSave,onDelete,note}){if(App.tripId&&roBloc
   const field=f=>{const v=data[f.k];switch(f.type){
     case 'ta':return `<label class="f">${f.l}<textarea id="ff_${f.k}" placeholder="${esc(f.ph||'')}">${esc(v||'')}</textarea>${f.hint?`<span class="hint">${f.hint}</span>`:''}</label>`;
     case 'cb':return `<label class="cb"><input type="checkbox" id="ff_${f.k}" ${v?'checked':''}> ${f.l}</label>`;
-    case 'select':return `<label class="f">${f.l}<select id="ff_${f.k}">${f.opts.map(([a,b])=>`<option value="${esc(a)}" ${String(v??'')===String(a)?'selected':''}>${esc(b)}</option>`).join('')}</select></label>`;
+    case 'select':return `<label class="f">${f.l}<select id="ff_${f.k}">${f.opts.map(([a,b])=>`<option value="${esc(a)}" ${String(v??'')===String(a)||(v==='drink'&&a==='cafe')?'selected':''}>${esc(b)}</option>`).join('')}</select></label>`;
     case 'multi':return `<div class="f">${f.l}<div class="mul">${f.opts.map(([a,b,n])=>`<label><input type="checkbox" data-ff="${f.k}" value="${esc(a)}" ${(v||[]).includes(a)?'checked':''}><span class="nm">${esc(b)}${n?`<span class="nt">${esc(n)}</span>`:''}</span></label>`).join('')||'<span class="hint">（還沒有可選項目）</span>'}</div></div>`;
     case 'loc':LOCSEL[f.k]=v&&v.lat!=null?v:null;return `<div class="f">${f.l}<div style="display:flex;gap:6px"><input id="ff_${f.k}" value="${esc(v&&v.name||'')}" placeholder="例如：江陵、Gangneung、札幌"><button type="button" class="btn s" data-locsearch="${f.k}">搜尋</button></div><span class="hint" id="ffl_${f.k}">${v&&v.lat!=null?`已選：${esc(v.name)}`:'輸入地名後按「搜尋」，再點選一個結果（找不到可改用英文）'}</span><div class="chips" id="ffr_${f.k}" style="flex-wrap:wrap"></div></div>`;
     case 'photos':PHSEL[f.k]=(v||[]).slice();return `<div class="f">${f.l}<div id="ffp_${f.k}"></div><label class="upl">${ic('camera','s')} 加照片（可多選）<input type="file" accept="image/*" multiple data-ffph="${f.k}" hidden></label></div>`;
@@ -1624,7 +1624,7 @@ function renderEatBody(){const box=$('#eatbody');if(!box)return;const hd=$('#eat
   if(q){const has=a=>a.filter(Boolean).join(' ').toLowerCase().includes(q);const FF=F.items.filter(f=>has([f.name,f.kr,f.note,...(f.recs||[]).map(r=>r.n+' '+(r.note||''))])),S=get('shop').items.filter(p=>has([p.name,p.where,p.note,p.who])),O=get('pool').items.filter(p=>has([p.title,p.kr,p.note]));
     h=(FF.length?`<div class="cap">美食 ${FF.length}</div><div class="grp">${FF.map(f=>foodRowH(f,w)).join('')}</div>`:'')+(S.length?`<div class="cap">想買 ${S.length}</div><div class="grp">${S.map(shopRowH).join('')}</div>`:'')+(O.length?`<div class="cap">景點 ${O.length}</div><div class="grp">${O.map(poolRowH).join('')}</div>`:'')||'<div class="empty">找不到符合的項目</div>'}
   else if(eatTab==='food'){const valid=new Set(F.cats.map(c=>c.id));const a=foodCat??'all';
-    const list=F.items.filter(f=>(a==='all'||(a==='none'?!valid.has(f.cat):f.cat===a))&&(foodType==='all'||(foodType==='none'?!f.type:f.type===foodType)));
+    const list=F.items.filter(f=>(a==='all'||(a==='none'?!valid.has(f.cat):f.cat===a))&&(foodType==='all'||(foodType==='none'?!f.type:(f.type==='drink'?'cafe':f.type)===foodType)));
     const an=a==='all'?'全部地區':a==='none'?'未分類':((F.cats.find(c=>c.id===a)||{}).name||'全部地區'),tn=foodType==='all'?'全部類型':foodType==='none'?'未分類':((FTYPES.find(x=>x[0]===foodType)||[])[1]||'全部類型');
     h=`<div class="filtbar"><button class="lnk" data-act="fcatpick">${esc(an)} ▾</button><button class="lnk" data-act="ftypepick">${esc(tn)} ▾</button></div><div class="grp">${list.map(f=>foodRowH(f,w)).join('')||'<div class="row empty1">沒有符合的店家</div>'}</div>`}
   else if(eatTab==='shop'){h=shopView()}
@@ -1821,14 +1821,14 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act="pcatp
 function srchHit(tokens,main,rest){const m=nzS(main.filter(Boolean).join(' ')),r=nzS(rest.filter(Boolean).join(' '));let tier=0;for(const t of tokens){if(m.includes(t))continue;if(r.includes(t)){tier=1;continue}return -1}return tier}
 function renderEatBody(){const box=$('#eatbody');if(!box)return;const hd=$('#eathead');const F=get('food');const tokens=srchQ.normalize('NFKC').toLowerCase().split(/\s+/).filter(Boolean);
   if(hd)hd.innerHTML=`<div class="seg">${[['food','美食',F.items.length],['shop','想買',get('shop').items.length],['pool','景點',get('pool').items.length]].map(([k,n,c])=>`<button class="${eatTab===k?'on':''}" data-act="eattab" data-k="${k}">${n} ${c}</button>`).join('')}</div>`;
-  let h='';const w=phase()==='during'?slot(Math.max(0,todayIdx())).w:null;const cn=id=>(F.cats.find(c=>c.id===id)||{}).name||'',tn=t=>(FTYPES.find(x=>x[0]===t)||[])[1]||'';
+  let h='';const w=phase()==='during'?slot(Math.max(0,todayIdx())).w:null;const cn=id=>(F.cats.find(c=>c.id===id)||{}).name||'',tn=t=>(FTYPES.find(x=>x[0]===(t==='drink'?'cafe':t))||[])[1]||'';
   if(tokens.length){const rank=(arr,fn)=>arr.map(x=>[x,fn(x)]).filter(([,s])=>s>=0).sort((a,b)=>a[1]-b[1]).map(([x])=>x);
     const FF=rank(F.items,f=>srchHit(tokens,[f.name,f.kr,cn(f.cat),tn(f.type),f.all],[f.note,...(f.recs||[]).map(r=>r.n+' '+(r.note||''))]));
     const S=rank(get('shop').items,p=>srchHit(tokens,[p.name,p.where],[p.note,p.who]));
     const O=rank(get('pool').items,p=>srchHit(tokens,[p.title,p.kr,cn(p.cat)],[p.note]));
     h=(FF.length?`<div class="cap">美食 ${FF.length}</div><div class="grp">${FF.map(f=>foodRowH(f,w)).join('')}</div>`:'')+(S.length?`<div class="cap">想買 ${S.length}</div><div class="grp">${S.map(shopRowH).join('')}</div>`:'')+(O.length?`<div class="cap">景點 ${O.length}</div><div class="grp">${O.map(poolRowH).join('')}</div>`:'')||'<div class="empty">找不到符合的項目</div>'}
   else if(eatTab==='food'){const valid=new Set(F.cats.map(c=>c.id));const a=foodCat??'all';
-    const list=F.items.filter(f=>(a==='all'||(a==='none'?!valid.has(f.cat):f.cat===a))&&(foodType==='all'||(foodType==='none'?!f.type:f.type===foodType)));
+    const list=F.items.filter(f=>(a==='all'||(a==='none'?!valid.has(f.cat):f.cat===a))&&(foodType==='all'||(foodType==='none'?!f.type:(f.type==='drink'?'cafe':f.type)===foodType)));
     const an=a==='all'?'全部地區':a==='none'?'未分類':(cn(a)||'全部地區'),tnm=foodType==='all'?'全部類型':foodType==='none'?'未分類':(tn(foodType)||'全部類型');
     h=`<div class="filtbar"><button class="lnk" data-act="fcatpick">${esc(an)} ▾</button><button class="lnk" data-act="ftypepick">${esc(tnm)} ▾</button></div><div class="grp">${list.map(f=>foodRowH(f,w)).join('')||'<div class="row empty1">沒有符合的店家</div>'}</div>`}
   else if(eatTab==='shop'){h=shopView()}
