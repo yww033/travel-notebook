@@ -462,6 +462,7 @@ input.ck{border:2px solid var(--ink)}
 .tgl::after{content:'';position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:var(--ink);transition:transform .2s}
 .tgl.on{background:var(--yellow)}.tgl.on::after{transform:translateX(18px)}
 .chips.swc{margin:2px -16px 4px;padding:2px 16px 6px}.chips.swc .chip{border:2px solid var(--ink);background:var(--paper);padding:8px 13px;font-size:14.5px;min-height:40px}.chips.swc .chip.on{background:var(--yellow)}.chips.swc .chip.dim{opacity:.45}.chips.swc .chip b{font-weight:600;margin-left:6px;font-size:13px;background:var(--fill);border-radius:999px;padding:1px 7px}.chips.swc .chip.on b{background:var(--paper)}
+.sugl{display:flex;flex-wrap:wrap;gap:6px;margin-top:-4px}.sugl:empty{display:none}.sugl .chip{font-size:14px}.sugon{display:inline-flex;align-items:center;gap:4px;font-size:14px;color:var(--ink);background:var(--yellow-l,#FFF3C4);border-radius:999px;padding:4px 10px}
 .bnav button{font-size:12px}.dd{font-size:12px}.dd b{font-size:17px}
 .tipx{font-size:14.5px;line-height:1.5;max-height:calc(3em + 16px)}
 .tipx.open{max-height:none}
@@ -1005,11 +1006,12 @@ function form({title,fields,data={},onSave,onDelete,note}){if(App.tripId&&roBloc
     case 'recs':RECSEL[f.k]=clone(v||[]);return `<div class="f">${f.l}<div id="ffrc_${f.k}" style="display:grid;gap:6px"></div><button type="button" class="btn s dash" data-recadd="${f.k}">${ic('plus','s')} 加一項</button></div>`;
     case 'wk':return `<div class="f">${f.l}<div class="wk">${[...WD].map((d,i)=>`<label><input type="checkbox" data-ff="${f.k}" value="${i}" ${(v||[]).includes(i)?'checked':''}> ${d}</label>`).join('')}</div></div>`;
     case 'time':return `<div class="f">${f.l}<div class="stepper"><button type="button" data-tstep="-15" data-k="${f.k}">−15</button><input id="ff_${f.k}" type="time" value="${esc(v||'')}"><button type="button" data-tstep="15" data-k="${f.k}">+15</button></div></div>`;
-    default:return `<label class="f">${f.l}<input id="ff_${f.k}" type="${f.type==='num'?'text':f.type||'text'}" ${f.type==='num'?'inputmode="decimal"':''} value="${esc(v??'')}" placeholder="${esc(f.ph||'')}">${f.hint?`<span class="hint">${f.hint}</span>`:''}</label>${f.chips&&f.chips.length?`<div class="chips pk">${f.chips.map(c=>`<button type="button" class="chip${String(v??'')===c?' on':''}" data-pick="${f.k}" data-v="${esc(c)}">${esc(c)}</button>`).join('')}</div>`:''}`}};
+    default:return `<label class="f">${f.l}<input id="ff_${f.k}" type="${f.type==='num'?'text':f.type||'text'}" ${f.type==='num'?'inputmode="decimal"':''} value="${esc(v??'')}" placeholder="${esc(f.ph||'')}" ${f.sug?'autocomplete="off"':''}>${f.hint?`<span class="hint">${f.hint}</span>`:''}</label>${f.sug?`<div class="sugl" id="ffs_${f.k}"></div>`:''}${f.chips&&f.chips.length?`<div class="chips pk">${f.chips.map(c=>`<button type="button" class="chip${String(v??'')===c?' on':''}" data-pick="${f.k}" data-v="${esc(c)}">${esc(c)}</button>`).join('')}</div>`:''}`}};
   const main=F.filter(f=>!f.more),more=F.filter(f=>f.more);
   openSheet(`<div class="shd"><button class="lk" data-act="close">取消</button><h3>${esc(title)}</h3><button class="lk b" id="ff_ok">儲存</button></div>${note?`<div class="small muted">${note}</div>`:''}<div class="fg">${main.map(field).join('')}</div>${more.length?`<button type="button" class="morebtn" id="ff_more">更多選項 ▾</button><div class="mfs fg" id="ff_mfs" hidden>${more.map(field).join('')}</div>`:''}${onDelete?`<button class="delrow" id="ff_del">刪除</button>`:''}`,sh=>{
     sh.querySelectorAll('[data-tstep]').forEach(b=>b.onclick=()=>{const e=sh.querySelector('#ff_'+b.dataset.k);const m=toMin(e.value);e.value=fromMin((m==null?720:m)+(+b.dataset.tstep))});
     sh.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{const e=sh.querySelector('#ff_'+b.dataset.pick);e.value=b.dataset.v;sh.querySelectorAll(`[data-pick="${b.dataset.pick}"]`).forEach(x=>x.classList.toggle('on',x===b))});
+    F.filter(f=>f.sug).forEach(f=>{const e=sh.querySelector('#ff_'+f.k),box=sh.querySelector('#ffs_'+f.k);const paint=()=>{const q=nzS(e.value);const ex=f.sug.find(n=>nzS(n)===q);const L=q?f.sug.filter(n=>nzS(n).includes(q)&&nzS(n)!==q).slice(0,5):[];box.innerHTML=(ex?`<span class="sugon">✓ ${esc(ex)}</span>`:'')+L.map(n=>`<button type="button" class="chip" data-v="${esc(n)}">${esc(n)}</button>`).join('');box.querySelectorAll('button').forEach(b=>b.onclick=()=>{e.value=b.dataset.v;paint()});f.onSug&&f.onSug(sh,ex||null)};e.addEventListener('input',paint);paint()});
     const mb=sh.querySelector('#ff_more');if(mb)mb.onclick=()=>{const mf=sh.querySelector('#ff_mfs');mf.hidden=!mf.hidden;mb.textContent=mf.hidden?'更多選項 ▾':'收起 ▴'};
     sh.querySelector('#ff_ok').onclick=async()=>{const v={};let bad=false;F.forEach(f=>{if(f.type==='loc'){const txt=sh.querySelector('#ff_'+f.k).value.trim();const sel=LOCSEL[f.k];if(!txt)v[f.k]=null;else if(sel&&sel.name===txt)v[f.k]=sel;else{bad=true}return}if(f.type==='photos'){v[f.k]=PHSEL[f.k].slice();return}if(f.type==='recs'){v[f.k]=RECSEL[f.k].filter(r=>String(r.n||'').trim()).map(r=>Object.assign({},r,{n:String(r.n).trim(),note:String(r.note||'').trim()}));return}if(f.type==='multi'||f.type==='wk'){v[f.k]=[...sh.querySelectorAll(`[data-ff="${f.k}"]:checked`)].map(x=>f.type==='wk'?+x.value:x.value)}else{const e=sh.querySelector('#ff_'+f.k);v[f.k]=f.type==='cb'?e.checked:e.value.trim()}});if(bad){toast('地點請按「搜尋」後點選一個結果');return}const r=await onSave(v);if(r!==false)closeSheet()};
     const paintPH=k=>{const el=sh.querySelector('#ffp_'+k);if(el){el.innerHTML=prow('form:'+k,PHSEL[k],true)||'<span class="hint">還沒有照片</span>';hydratePics(el);el.querySelectorAll('[data-rmph]').forEach(b=>b.onclick=ev=>{ev.stopPropagation();PHSEL[k].splice(+b.dataset.k,1);paintPH(k)})}};
@@ -1035,9 +1037,9 @@ const shopEdit=(id,q,store)=>{const W={k:'where',l:'在哪買',ph:'點下面的�
   if(roBlock())return;
   form({title:store?`加到「${store}」`:'想買',data:{where:store||''},fields:[{k:'name',l:'品項（一行一樣）',type:'ta',ph:'例如：\n香蕉牛奶\n辛拉麵'},W,{k:'who',l:'誰要的',more:true},{k:'note',l:'備註',type:'ta',more:true},{k:'price',l:'價格（當地幣，只有一樣時）',type:'num',more:true},{k:'link',l:'參考連結（只有一樣時）',more:true},{k:'photos',l:'照片（只有一樣時）',type:'photos',more:true}],
     onSave:v=>{const names=String(v.name||'').split('\n').map(x=>x.trim()).filter(Boolean);if(!names.length){toast('請填品項');return false}
-      const nd=clone(get('shop')),one=names.length===1;names.forEach(nm=>{const n={id:uid(),name:nm,where:v.where,who:v.who,note:v.note,done:false,photos:[]};if(one)Object.assign(n,{price:v.price,link:v.link,photos:v.photos||[]});nd.items.push(n)});
-      commit('shop',nd,one?`購物：新增「${names[0]}」`:`購物：新增 ${names.length} 樣到「${v.where||'還沒決定在哪買'}」`)}})};
-const poolEdit=(id,q)=>editList('pool',id,[{k:'title',l:'地點名稱'},{k:'kr',l:'當地名稱（地圖用）'},{k:'note',l:'備註',type:'ta'},{k:'link',l:'參考連結'},{k:'photos',l:'照片',type:'photos'}],id?'編輯收藏':'想去','景點收藏',null,{},q);
+      const nd=clone(get('shop')),one=names.length===1;let skip=0;names.forEach(nm=>{if(nd.items.some(x=>nzS(x.name)===nzS(nm)&&nzS(x.where)===nzS(v.where))){skip++;return}const n={id:uid(),name:nm,where:v.where,who:v.who,note:v.note,done:false,photos:[]};if(one)Object.assign(n,{price:v.price,link:v.link,photos:v.photos||[]});nd.items.push(n)});
+      if(skip===names.length){toast('這些都已經在清單裡了');return}if(skip)setTimeout(()=>toast(`有 ${skip} 樣已經在清單裡，沒有重複加`),400);commit('shop',nd,one?`購物：新增「${names[0]}」`:`購物：新增 ${names.length} 樣到「${v.where||'還沒決定在哪買'}」`)}})};
+const poolEdit=(id,q)=>!id&&q?poolNew():editList('pool',id,[{k:'title',l:'地點名稱'},{k:'cat',l:'地區',type:'select',opts:[['','未分類'],...get('food').cats.map(c=>[c.id,c.name])]},{k:'kr',l:'當地名稱（地圖用）'},{k:'note',l:'備註',type:'ta'},{k:'link',l:'參考連結'},{k:'photos',l:'照片',type:'photos'}],id?'編輯收藏':'想去','景點收藏',null,{},q);
 const goOpts=()=>Object.entries(GO).map(([k,v])=>[k,v[0]]);
 const dayOpts=()=>Array.from({length:App.meta.days},(_,i)=>[String(i),`D${i+1} ${slotLabel(i)} ${day(i).theme}`]);
 function sortItems(d){d.items.sort((a,b)=>(a.t||'99').localeCompare(b.t||'99'))}
@@ -1777,15 +1779,66 @@ const wRaw=w=>String(w||'').split(/[／\/、,，]/).map(x=>x.trim()).filter(x=>x
 let WSING=[];const wParts=w=>wRaw(w).map(x=>WSING.find(k=>k===x||k.startsWith(x+' ')||x.startsWith(k+' '))||x);
 function shopView(){const it=get('shop').items,d=it.filter(x=>x.done).length;WSING=[...new Set(it.map(p=>wRaw(p.where)).filter(r=>r.length===1).map(r=>r[0]))];if(!it.length)return '<div class="empty">還沒有想買的東西，按右上角「＋」</div>';
   const st={};it.forEach(p=>{const ps=wParts(p.where);(ps.length?ps:[SHU]).forEach(w=>{const o=st[w]=st[w]||{n:0,left:0};o.n++;if(!p.done)o.left++})});
-  let sel=lsGet('shopW:'+App.tripId)||'';if(sel&&!st[sel])sel='';setTimeout(()=>{const c=document.querySelector('.swc .chip.on');if(c){const q=c.parentElement;q.scrollLeft=c.offsetLeft-q.clientWidth/2+c.offsetWidth/2}},0);
+  let sel=lsGet('shopW:'+App.tripId)||'';if(sel&&!st[sel])sel='';
   const names=Object.keys(st).sort((a,b)=>(a===SHU)-(b===SHU)||(!st[a].left)-(!st[b].left)||st[b].n-st[a].n);
-  const chips=`<div class="chips swc">${[['','全部',it.length-d]].concat(names.map(w=>[w,w,st[w].left])).map(([k,n,c])=>`<button class="chip${sel===k?' on':''}${c?'':' dim'}" data-act="shopw" data-k="${esc(k)}">${esc(n)}<b>${c}</b></button>`).join('')}</div>`;
+  SHOPOPTS=[['','全部店家（'+(it.length-d)+'）']].concat(names.map(w=>[w,w+'（'+st[w].left+'）']));
+  const chips=`<div class="filtbar"><button class="lnk" data-act="shopwpick">${esc(sel||'全部店家')} ▾</button></div>`;
   const grpH=(k,list)=>`<div class="shopg"><span>${esc(k)}</span><span class="shopn">${list.filter(x=>x.done).length}/${list.length}${isRO()?'':`<button class="gadd" data-act="shopaddin" data-k="${k===SHU?'':esc(k)}" aria-label="加到${esc(k)}">${ic('plus','s')}</button>`}</span></div><div class="grp">${list.slice().sort((x,y)=>!!x.done-!!y.done).map(p=>p.done?shopRowH(p).replace('<div class="row">','<div class="row dn">'):shopRowH(p)).join('')}</div>`;
   if(sel){const has=w=>p=>{const ps=wParts(p.where);return w===SHU?!ps.length:ps.includes(w)};const L=it.filter(has(sel));let h=grpH(sel,L);
     if(CONVS.includes(sel)&&st[ANYC])h+=grpH(ANYC,it.filter(has(ANYC)));return chips+h}
   const G={};it.forEach(p=>{const k=wParts(p.where).join('／')||SHU;(G[k]=G[k]||[]).push(p)});const keys=Object.keys(G).sort((x,y)=>(x===SHU)-(y===SHU));
   return chips+keys.map(k=>grpH(k,G[k])).join('')}
 
+
+/* ===== v40：美食・想買・景點 統一新增＋搜尋 ===== */
+const nzS=x=>String(x||'').normalize('NFKC').toLowerCase().replace(/\s+/g,'');
+const linesOf=x=>String(x||'').split('\n').map(t=>t.trim()).filter(Boolean);
+let poolCat=lsGet('poolCat')||'all';
+function foodNew(){const F=get('food');const a=foodCat??'all',t=foodType;const it={cat:a!=='all'&&a!=='none'?a:'',type:t!=='all'&&t!=='none'?t:'',recsT:''};
+  form({title:'美食',data:it,fields:[
+    {k:'name',l:'店名',sug:F.items.map(f=>f.name),onSug:(sh,ex)=>{const f=ex&&get('food').items.find(x=>x.name===ex);const c=sh.querySelector('#ff_cat'),y=sh.querySelector('#ff_type');if(f){if(f.cat)c.value=f.cat;if(f.type)y.value=f.type}sh.querySelector('#ff_ok').textContent=f?'加進去':'儲存'}},
+    {k:'cat',l:'地區',type:'select',opts:[['','未分類'],...F.cats.map(c=>[c.id,c.name])]},
+    {k:'type',l:'類型',type:'select',opts:[['','未分類'],...FTYPES]},
+    {k:'recsT',l:'推薦（一行一樣）',type:'ta',ph:'例如：\n焦糖拿鐵\n草莓蛋糕'},
+    {k:'kr',l:'當地店名（導航、複製用）',more:true},{k:'note',l:'注意事項',type:'ta',more:true},{k:'photos',l:'照片',type:'photos',more:true}],
+   onSave:v=>{const nm=String(v.name||'').trim();if(!nm){toast('請填店名');return false}const nd=clone(get('food'));const recs=linesOf(v.recsT);
+     const ex=nd.items.find(x=>nzS(x.name)===nzS(nm));
+     if(ex){const have=new Set((ex.recs||[]).map(r=>nzS(r.n)));const add=recs.filter(r=>!have.has(nzS(r)));ex.recs=(ex.recs||[]).concat(add.map(n=>({id:uid(),n})));if(!ex.cat&&v.cat)ex.cat=v.cat;if(!ex.type&&v.type)ex.type=v.type;if(v.note)ex.note=[ex.note,v.note].filter(Boolean).join('\n');if(v.kr&&!ex.kr)ex.kr=v.kr;if(v.photos&&v.photos.length)ex.photos=(ex.photos||[]).concat(v.photos);
+       commit('food',nd,add.length?`美食：「${ex.name}」加了 ${add.map(x=>'「'+x+'」').join('')}`:`美食：修改「${ex.name}」`);setTimeout(()=>toast(`已加到「${ex.name}」`),300);return}
+     nd.items.push({id:uid(),name:nm,cat:v.cat,type:v.type,kr:v.kr||'',note:v.note||'',photos:v.photos||[],recs:recs.map(n=>({id:uid(),n}))});commit('food',nd,`美食：新增「${nm}」`)}})}
+{const o=editFood;editFood=(id,cat,q)=>id?o(id,cat,q):foodNew()}
+function poolNew(){const P=get('pool'),F=get('food');const a=poolCat;
+  form({title:'景點',data:{cat:a!=='all'&&a!=='none'?a:''},fields:[
+    {k:'title',l:'地點（一行一個）',type:'ta',ph:'例如：\n北村韓屋村\n景福宮'},
+    {k:'cat',l:'地區',type:'select',opts:[['','未分類'],...F.cats.map(c=>[c.id,c.name])]},
+    {k:'note',l:'備註（只有一個時）',type:'ta',more:true},{k:'link',l:'參考連結（只有一個時）',more:true},{k:'photos',l:'照片（只有一個時）',type:'photos',more:true}],
+   onSave:v=>{const L=linesOf(v.title);if(!L.length){toast('請填地點');return false}const nd=clone(get('pool'));const one=L.length===1;let skip=0;
+     L.forEach(t=>{const ex=nd.items.find(x=>nzS(x.title)===nzS(t));if(ex){skip++;if(!ex.cat&&v.cat)ex.cat=v.cat;return}const n={id:uid(),title:t,kr:'',cat:v.cat,note:'',link:'',photos:[]};if(one)Object.assign(n,{note:v.note||'',link:v.link||'',photos:v.photos||[]});nd.items.push(n)});
+     if(skip===L.length){toast('已經在收藏裡了');return}if(skip)setTimeout(()=>toast(`有 ${skip} 個已經在收藏裡，沒有重複加`),400);
+     commit('pool',nd,one?`景點收藏：新增「${L[0]}」`:`景點收藏：新增 ${L.length-skip} 個`)}})}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act="pcatpick"]');if(!b)return;const F=get('food'),valid=new Set(F.cats.map(c=>c.id));const used=new Set(get('pool').items.map(p=>p.cat));
+  pickSheet('地區',[['all','全部地區'],...F.cats.filter(c=>used.has(c.id)).map(c=>[c.id,c.name]),...(get('pool').items.some(p=>!valid.has(p.cat))?[['none','未分類']]:[])],poolCat,v=>{poolCat=v;lsSet('poolCat',v);renderEatBody()})});
+function srchHit(tokens,main,rest){const m=nzS(main.filter(Boolean).join(' ')),r=nzS(rest.filter(Boolean).join(' '));let tier=0;for(const t of tokens){if(m.includes(t))continue;if(r.includes(t)){tier=1;continue}return -1}return tier}
+function renderEatBody(){const box=$('#eatbody');if(!box)return;const hd=$('#eathead');const F=get('food');const tokens=srchQ.normalize('NFKC').toLowerCase().split(/\s+/).filter(Boolean);
+  if(hd)hd.innerHTML=`<div class="seg">${[['food','美食',F.items.length],['shop','想買',get('shop').items.length],['pool','景點',get('pool').items.length]].map(([k,n,c])=>`<button class="${eatTab===k?'on':''}" data-act="eattab" data-k="${k}">${n} ${c}</button>`).join('')}</div>`;
+  let h='';const w=phase()==='during'?slot(Math.max(0,todayIdx())).w:null;const cn=id=>(F.cats.find(c=>c.id===id)||{}).name||'',tn=t=>(FTYPES.find(x=>x[0]===t)||[])[1]||'';
+  if(tokens.length){const rank=(arr,fn)=>arr.map(x=>[x,fn(x)]).filter(([,s])=>s>=0).sort((a,b)=>a[1]-b[1]).map(([x])=>x);
+    const FF=rank(F.items,f=>srchHit(tokens,[f.name,f.kr,cn(f.cat),tn(f.type),f.all],[f.note,...(f.recs||[]).map(r=>r.n+' '+(r.note||''))]));
+    const S=rank(get('shop').items,p=>srchHit(tokens,[p.name,p.where],[p.note,p.who]));
+    const O=rank(get('pool').items,p=>srchHit(tokens,[p.title,p.kr,cn(p.cat)],[p.note]));
+    h=(FF.length?`<div class="cap">美食 ${FF.length}</div><div class="grp">${FF.map(f=>foodRowH(f,w)).join('')}</div>`:'')+(S.length?`<div class="cap">想買 ${S.length}</div><div class="grp">${S.map(shopRowH).join('')}</div>`:'')+(O.length?`<div class="cap">景點 ${O.length}</div><div class="grp">${O.map(poolRowH).join('')}</div>`:'')||'<div class="empty">找不到符合的項目</div>'}
+  else if(eatTab==='food'){const valid=new Set(F.cats.map(c=>c.id));const a=foodCat??'all';
+    const list=F.items.filter(f=>(a==='all'||(a==='none'?!valid.has(f.cat):f.cat===a))&&(foodType==='all'||(foodType==='none'?!f.type:f.type===foodType)));
+    const an=a==='all'?'全部地區':a==='none'?'未分類':(cn(a)||'全部地區'),tnm=foodType==='all'?'全部類型':foodType==='none'?'未分類':(tn(foodType)||'全部類型');
+    h=`<div class="filtbar"><button class="lnk" data-act="fcatpick">${esc(an)} ▾</button><button class="lnk" data-act="ftypepick">${esc(tnm)} ▾</button></div><div class="grp">${list.map(f=>foodRowH(f,w)).join('')||'<div class="row empty1">沒有符合的店家</div>'}</div>`}
+  else if(eatTab==='shop'){h=shopView()}
+  else{const valid=new Set(F.cats.map(c=>c.id));const a=poolCat;const it=get('pool').items.filter(p=>a==='all'||(a==='none'?!valid.has(p.cat):p.cat===a));
+    h=`<div class="filtbar"><button class="lnk" data-act="pcatpick">${esc(a==='all'?'全部地區':a==='none'?'未分類':(cn(a)||'全部地區'))} ▾</button></div><div class="grp">${it.map(poolRowH).join('')||'<div class="row empty1">收藏是空的，按右上角「＋」</div>'}</div>`}
+  box.innerHTML=h;hydratePics(box)}
+
+/* ===== v41：想買改成下拉，跟美食、景點一樣 ===== */
+let SHOPOPTS=[];
+document.addEventListener('click',e=>{if(!e.target.closest('[data-act="shopwpick"]'))return;pickSheet('店家',SHOPOPTS,lsGet('shopW:'+App.tripId)||'',v=>{lsSet('shopW:'+App.tripId,v);renderEatBody();scrollTo(0,0)})});
 boot();
 setInterval(()=>{if(App.tripId){renderTop();if(view==='today')renderToday()}},60000);
 </script>
