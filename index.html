@@ -483,6 +483,12 @@ input.ck{width:30px;height:30px}
 .note.clamp{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
 .notemore{display:block;margin:0 16px 10px;padding:0;border:0;background:none;color:var(--blue);font:inherit;font-size:14.5px;cursor:pointer}
 .ratel{padding:0 16px 12px;font-size:13.5px;line-height:1.5;color:#6F6966;white-space:pre-wrap}
+
+/* v50：準備清單只有圓圈能勾 */
+.lst li{padding-left:4px}
+.lst label.ckhit{flex:none;padding:7px 8px 7px 10px;margin:0}
+.lst .ltx{flex:1;min-width:0;padding:11px 0;cursor:pointer}
+.lst .ltx.x{text-decoration:line-through;color:var(--ink-2)}
 .bnav button{font-size:12px}.dd{font-size:12px}.dd b{font-size:17px}
 .tipx{font-size:14.5px;line-height:1.5;max-height:calc(3em + 16px)}
 .tipx.open{max-height:none}
@@ -834,7 +840,7 @@ const fmtDue=iso=>{const d=new Date(iso+'T00:00:00Z');return (d.getUTCMonth()+1)
 const daysTo=iso=>Math.round((new Date(iso+'T00:00:00Z')-new Date(todayISO()+'T00:00:00Z'))/864e5);
 function hasAte(f){if(f.ate||(f.recs||[]).some(r=>r.done))return true;const m=get('arrive').m;return get('plan').days.some(d=>d.items.some(it=>it.foodId===f.id&&m[it.id]))}
 function prevKr(c,it){const k=c.items.indexOf(it);for(let j=k-1;j>=0;j--)if(c.items[j].kr)return c.items[j].kr;return ''}
-function chkLi(x){return `<li><label><input class="ck" type="checkbox" data-chk="${x.id}" data-t="${esc(x.t)}"><span>${esc(x.t)}</span></label></li>`}
+function chkLi(x){return `<li><label class="ckhit"><input class="ck" type="checkbox" data-chk="${x.id}" data-t="${esc(x.t)}" aria-label="完成"></label><span class="ltx">${esc(x.t)}</span></li>`}
 function packLeft(){const m=get('checks').m,t=get('lists').tabs.find(x=>x.id==='pack');return t?t.groups.flatMap(g=>g.items).filter(x=>!m[x.id]):[]}
 function packCard(title,sub){const left=packLeft();if(!left.length)return '';return `<div class="card" style="background:var(--yellow-l)"><div class="sec-t">${ic('suitcase')} ${title}<span class="sub">還有 ${left.length} 樣沒勾</span></div>${sub?`<div class="small muted">${sub}</div>`:''}<ul class="lst" style="margin-top:6px">${left.slice(0,8).map(chkLi).join('')}</ul>${left.length>8?`<div class="btns" style="margin-top:8px"><button class="btn s y" data-act="prepgo" data-k="pack">看全部行李清單</button></div>`:''}</div>`}
 function todoCard(){const st=listStats(),m=get('checks').m,t0=get('lists').tabs[0];const s0=t0?st[t0.id]:{done:0,all:0};
@@ -1567,7 +1573,7 @@ function todayBefore(){const ms=Math.max(0,startAt()-Date.now()),d=Math.floor(ms
   h+=`<div class="cap">${R.length?'還沒完成的準備':'準備清單'}</div><div class="grp">${R.slice(0,3).join('')}${rowH({nm:'看全部準備清單',sb:`${esc(t0?t0.name:'待辦')} ${s0.done}/${s0.all}・預約 ${st.book.done}/${st.book.all}`,act:'prepgo'})}</div>`;
   if(cw)h+=`<div class="cap">天氣</div><div class="grp">${rowH({left:`<span class="wxi">${wxIcon(cw.code)}</span>`,nm:`整趟最低 ${deg(cw.min)}`,sb:esc(advice(cw)),act:'wxall'})}</div>`;
   else h+=`<div class="cap">天氣</div><div class="grp">${rowH({nm:'每天的天氣',act:'wxall'})}</div>`;
-  if(pend.length)h+=`<div class="cap">待確認 ${pend.length} 項</div><div class="grp">${pend.slice(0,2).map(pendRow).join('')}${rowH({nm:'看全部待確認',act:'tpage',attrs:' data-k="pending"'})}</div>`;
+
   if(un.length)h+=`<div class="cap">旅伴最近改的</div><div class="grp">${un.slice(0,2).map(e=>rowH({nm:esc(e.text),sb:`${esc(e.who||'')}・${new Date(e.at).toLocaleString('zh-TW',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false})}`,act:'tpage',attrs:' data-k="log"'})).join('')}</div>`;
   h+=`<div class="cap">每天的行程</div><div class="grp">${Array.from({length:App.meta.days},(_,i)=>{const c=day(i),x=slot(i),w=wxFor(i);return rowH({left:`<span class="tm" style="font-size:13px;line-height:1.2">${x.md}<br><span class="muted">${WD[x.w]}</span></span>`,nm:esc(c.theme||''),sb:esc(c.area||''),act:'godate',attrs:` data-i="${i}"`,right:`${w&&w.src!=null?`<span class="wxi">${wxIcon(w.code)}</span>`:''}<span class="chev">›</span>`})}).join('')}</div>`;
   return h}
@@ -1603,7 +1609,7 @@ function renderTools(){const el=$('#v-tools');if(!el||!App.meta)return;const pg=
   const st=listStats(),t0=get('lists').tabs[0],s0=t0?st[t0.id]:{done:0,all:0},un=App.mode==='fb'?unreadLog().length:0,pend=pendingList().length,I=get('info');
   el.innerHTML=`<div class="subt"><span>${esc(syncLine())}</span></div>
   <div class="grp">${rowH({left:ricon('speak','var(--mizu-l)'),nm:'救急卡',val:get('ko').items.length+' 張',act:'tpage',attrs:' data-k="ko"'})}${rowH({left:ricon('hotel','var(--green-l)'),nm:'住宿卡',val:stays().length+' 間',act:'tpage',attrs:' data-k="stay"'})}${rowH({left:ricon('plane','var(--coral-l)'),nm:'航班',val:(I.flights||[]).length+' 段',act:'tpage',attrs:' data-k="flight"'})}</div>
-  <div class="grp">${rowH({left:ricon('check','var(--green-l)'),nm:'準備清單',val:`${s0.done}/${s0.all}`,act:'prepgo'})}${rowH({left:ricon('bulb','var(--yellow-l)'),nm:'待確認',val:pend+' 項',act:'tpage',attrs:' data-k="pending"'})}${rowH({left:ricon('note'),nm:'須知・連結',act:'tpage',attrs:' data-k="tips"'})}</div>
+  <div class="grp">${rowH({left:ricon('check','var(--green-l)'),nm:'準備清單',val:`${s0.done}/${s0.all}`,act:'prepgo'})}${rowH({left:ricon('note'),nm:'須知・連結',act:'tpage',attrs:' data-k="tips"'})}</div>
   <div class="grp">${isRO()?'':rowH({left:ricon('pencil'),nm:'旅程設定・成員',act:'tripedit'})}${rowH({left:ricon('clock'),nm:'修改紀錄',right:`${un?`<span class="redtxt">${un} 筆新的</span>`:''}<span class="chev">›</span>`,act:'tpage',attrs:' data-k="log"'})}${isRO()?'':rowH({left:ricon('star','var(--yellow-l)'),nm:'用 AI 更新行程',act:'tpage',attrs:' data-k="ai"'})}${rowH({left:ricon('out'),nm:'匯出・用備份檔更新',act:'tpage',attrs:' data-k="data"'})}${rowH({left:ricon('sound'),nm:'語音',act:'voicesheet'})}</div>
   ${App.mode==='demo'?`<div class="fg"><label class="f">我是誰（修改紀錄會顯示）<select id="whoSel"><option value="">未選</option>${people().map(p=>`<option ${lsGet('who')===p?'selected':''}>${esc(p)}</option>`).join('')}</select></label></div>`:''}
   <div class="grp"><label class="row"><div class="mn"><div class="nm">減少動態效果</div></div><input type="checkbox" id="calm" ${calm()?'checked':''} style="width:22px;height:22px;accent-color:var(--green)"></label></div>
@@ -1692,7 +1698,7 @@ function renderPrep(){const el=$('#v-prep');if(!el||!App.meta)return;const L=get
   if(prepTab==='book'){const B=get('book').items,und=B.filter(b=>!b.done).sort((a,b)=>(a.due||'9').localeCompare(b.due||'9')),dn=B.filter(b=>b.done);
     const row=b=>`<div class="row"><input class="ck" type="checkbox" data-book="${b.id}" ${b.done?'checked':''} aria-label="已預約">${b.photos&&b.photos[0]?imgTag(b.photos[0],'確認信',`class="thumb" data-gal="book:${b.id}" data-k="0"`):''}<div class="mn" data-act="bookedit" data-id="${b.id}"><div class="nm${b.done?' x':''}">${esc(b.name)}</div><div class="sb">${esc([b.date,b.time&&'時間 '+b.time,b.price&&'金額 '+b.price,firstLine(b.note)].filter(Boolean).join('・'))}</div></div>${b.due&&!b.done?`<span class="redtxt">${esc(fmtDue(b.due))} 前</span>`:''}<span class="chev">›</span></div>`;
     h+=hideBar()+`<div class="grp">${und.length?und.map(row).join(''):'<div class="row empty1">全部都預約好了 🎉</div>'}${PHIDE?'':dn.map(b=>row(b).replace('<div class="row">','<div class="row dn">')).join('')}</div>`}
-  else{const t=L.tabs.find(x=>x.id===prepTab);let G='';const li=x=>`<li><label><input class="ck" type="checkbox" data-chk="${x.id}" data-t="${esc(x.t)}" ${m[x.id]?'checked':''}><span class="${m[x.id]?'x':''}">${esc(x.t)}</span></label>${isRO()?'':`<button class="lnk" data-act="itemedit" data-g="${G}" data-id="${x.id}" aria-label="編輯" style="color:#C9C1B5;font-size:18px">›</button>`}</li>`;
+  else{const t=L.tabs.find(x=>x.id===prepTab);let G='';const li=x=>`<li><label class="ckhit"><input class="ck" type="checkbox" data-chk="${x.id}" data-t="${esc(x.t)}" ${m[x.id]?'checked':''} aria-label="完成"></label><span class="ltx${m[x.id]?' x':''}"${isRO()?'':` data-act="itemedit" data-g="${G}" data-id="${x.id}"`}>${esc(x.t)}</span></li>`;
     h+=hideBar()+t.groups.map(g=>{G=g.id;const und=g.items.filter(x=>!m[x.id]),dn=g.items.filter(x=>m[x.id]);
       return `<div class="shopg"><span>${esc(g.name)}</span><span>${dn.length}/${g.items.length}${isRO()?'':` <button class="lnk" data-act="grpedit" data-g="${g.id}" style="padding:0 0 0 6px">編輯</button>`}</span></div><div class="grp"><ul class="lst">${und.map(li).join('')}${isRO()?'':`<li><button class="lnk" data-act="itemadd" data-g="${g.id}">＋ 加一項</button></li>`}${PHIDE?'':dn.map(x=>li(x).replace('<li>','<li class="dn">')).join('')}</ul></div>`}).join('')||'<div class="empty">這頁還沒有分組</div>';
     if(!isRO())h+=`<div class="filtbar" style="justify-content:center"><button class="lnk" data-act="grpadd">＋ 新增分組</button><button class="lnk" data-act="ltabedit">改分頁名稱</button><button class="lnk" data-act="ltabadd">＋ 新增分頁</button></div>`}
